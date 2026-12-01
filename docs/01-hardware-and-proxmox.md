@@ -10,6 +10,7 @@ _What this stage achieves._
 1.
 2.
 3.
+4. 
 
 ## Verification
 _How you know it worked (command output, screenshot)._
