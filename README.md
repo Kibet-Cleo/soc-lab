@@ -88,7 +88,7 @@ flowchart LR
 
 | Scenario | MITRE techniques | Detection | Result |
 |---|---|---|---|
-| SSH brute force_ | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
+| SSH brute force | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
 
 ## Metrics
 
