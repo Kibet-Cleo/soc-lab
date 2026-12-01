@@ -96,7 +96,7 @@ _Add MTTD, MTTR and false positive rate here, with a dashboard screenshot._
 
 ## Lessons learned
 
-_What broke, what you fixed, what I would do differently._
+_What broke, what was fixed, what would be done differently._
 
 ## Roadmap
 
