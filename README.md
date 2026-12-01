@@ -24,7 +24,7 @@ flowchart LR
     E --> G[Cortex analyzers]
 ```
 
-_Replace with your own diagram and add it to `images/`._
+
 
 ## Tech stack
 
@@ -47,8 +47,8 @@ _Replace with your own diagram and add it to `images/`._
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 |
 | CPU | Intel Xeon E3-1225 v5 (4C/4T) |
-| RAM | _fill in_ |
-| Storage | _fill in_ |
+| RAM | 32GB |
+| Storage | 1TB |
 
 ## Lab network
 
@@ -96,7 +96,7 @@ _Add MTTD, MTTR and false positive rate here, with a dashboard screenshot._
 
 ## Lessons learned
 
-_What broke, what you fixed, what you would do differently._
+_What broke, what you fixed, what I would do differently._
 
 ## Roadmap
 
