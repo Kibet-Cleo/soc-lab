@@ -31,7 +31,7 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 ## Prerequisites
 
 - [ ] RAM upgrade installed and recognised in the BIOS
-- [ ] SSD installed for VM storage
+- [ ] SSD/HDD installed for VM storage
 - [ ] A second computer to create the USB installer and use the Proxmox web UI
 - [ ] USB stick of 8 GB or more (it will be erased)
 - [ ] A monitor, keyboard and network cable for the server
@@ -43,7 +43,7 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 ### 1. Verify the hardware
 1. Power on and press **F9** to enter System Utilities (the BIOS on HPE ProLiant servers).
 2. Confirm the installed **memory total** and the **CPU model** match the table above.
-3. Confirm the SSD is detected.
+3. Confirm the SSD/HDD is detected.
 
 ### 2. Configure the BIOS
 In System Utilities, check or enable (menu names vary by BIOS version):
