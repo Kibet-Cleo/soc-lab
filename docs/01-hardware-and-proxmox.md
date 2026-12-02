@@ -12,8 +12,8 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 (tower) |
 | CPU | Intel Xeon E3-1225 v5, 3.30 GHz, 4 cores / 4 threads |
-| RAM | _fill in: upgraded from 8 GB to ___ GB DDR4 ECC UDIMM_ |
-| Storage | _fill in: model, size, SSD or HDD_ |
+| RAM | Upgraded from 8 GB to 32 GB DDR4 ECC UDIMM |
+| Storage | 1TB HDD |
 | Network | Onboard gigabit NIC _(add a second NIC if you build physical segmentation)_ |
 | Remote management | None (a monitor and keyboard are needed for install) |
 
