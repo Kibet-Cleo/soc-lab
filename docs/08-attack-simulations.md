@@ -36,10 +36,9 @@ flowchart LR
 
 | Tool | Where | Used for |
 |---|---|---|
-| **Kali Linux** | `10.10.30.10` (ATTACKER) | Nmap, Hydra, NetExec, Impacket, swaks (mail sending) |
+| **Kali Linux** | `10.10.30.10` (ATTACKER) | Nmap, Hydra, NetExec, Impacket, GoPhish |
 | **Atomic Red Team** | `WS01` and `DC01` | Small, technique-level tests mapped to ATT&CK |
-| **GoPhish** (optional) | Kali or a small VM | Phishing simulation to lab mailboxes |
-| **MITRE Caldera** (optional) | Separate VM | Automated adversary emulation, once the lab is stable |
+| **GoPhish** | Kali | Phishing campaigns to the Analema mailboxes, with click tracking |
 | **Wazuh, TheHive, Slack** | MGMT | Detection, ticketing and notification |
 
 ### Install Atomic Red Team (on the Windows VMs)
@@ -95,9 +94,9 @@ ping -c 2 10.10.20.1
 sudo nmap -sn 10.10.20.0/24                      # host discovery
 sudo nmap -sS -sV -T4 10.10.20.10,21,31          # service scan of the three hosts
 ```
-**Expected telemetry:** pfSense firewall logs showing many blocked or passed connections, Suricata scan signatures if installed, and Sysmon network events on the targets.
+**Expected telemetry:** OPNsense firewall logs showing many blocked or passed connections, Suricata scan signatures if installed, and Sysmon network events on the targets.
 
-**Expected detection:** a Suricata or pfSense scan alert forwarded to Wazuh. If none appears, that is a **detection gap**: add a rule for many connections from one source in a short time.
+**Expected detection:** a Suricata or OPNsense scan alert forwarded to Wazuh. If none appears, that is a **detection gap**: add a rule for many connections from one source in a short time.
 
 **Response:** treat as low or medium severity, enrich the source IP (internal, from the ATTACKER zone) and note that the source should never appear in CORP in real life.
 
@@ -145,31 +144,30 @@ nxc smb 10.10.20.10 -u users.txt -p '<ONE_LAB_PASSWORD>' --continue-on-success
 |---|---|
 | **Objective** | Deliver a phishing email to an Analema employee, have the user act on it, and work the case end to end |
 | **ATT&CK** | T1566.002 Spearphishing Link, T1204 User Execution, T1059.001 PowerShell |
-| **Attacker** | Kali, acting as an external sender using the lookalike domain `analema-support.example` |
+| **Attacker** | Kali with GoPhish, acting as an external sender using the lookalike domain `analema-support.example` |
 | **Target** | `alice.mwangi@analema.internal` on `MAIL01`, user on `WS01` |
 | **Playbooks** | PB-002 Phishing, PB-003 Malware |
 
 **Prepare**
 1. On `MAIL01`, confirm the mailboxes work and take a snapshot.
-2. On Kali, serve a harmless lab-only landing page (a simple page, no real credential capture):
+2. **Install GoPhish on Kali.** Download the latest Linux release from the GoPhish releases page on GitHub (check the current version), unzip it, and edit `config.json`:
+   - leave `admin_server` on `127.0.0.1:3333` (open `https://127.0.0.1:3333` in Kali's browser)
+   - set `phish_server` to listen on `0.0.0.0:8080`
    ```bash
-   mkdir ~/phish && cd ~/phish && echo "<h1>Analema password check (lab test)</h1>" > index.html
-   python3 -m http.server 8080
+   chmod +x gophish
+   sudo ./gophish          # the first-run admin password is printed in the console output
    ```
-3. On pfSense, add the **temporary** rule `CORP → ATTACKER 8080/tcp` (logged), so the user's click can reach Kali. Remove it afterwards.
+3. On OPNsense, add the **temporary** rule `CORP → ATTACKER 8080/tcp` (logged), so the user's click can reach Kali. Remove it afterwards.
 
-**Attack, step 1: deliver the email** (from Kali, which plays an external sender)
-```bash
-swaks --server 10.10.20.40 --port 25 \
-  --from it-support@analema-support.example \
-  --to alice.mwangi@analema.internal \
-  --header "Subject: Action required: your Analema password expires today" \
-  --body "Please confirm your password here: http://10.10.30.10:8080/"
-```
-You can use **GoPhish** instead, with a sending profile pointed at `10.10.20.40:25`, a template, a landing page and a target group. Capture only a **fake test password**, never a real one.
+**Build the campaign in GoPhish** (lab only, with a fake test password and never a real one)
+1. **Sending Profile:** name `Analema-MAIL01`, From `IT Support <it-support@analema-support.example>`, host `10.10.20.40:25`, no username or password, tick **Ignore Certificate Errors**.
+2. **Landing Page:** a simple page titled "Analema password check (lab test)" with a form, and **Capture Submitted Data** ticked.
+3. **Email Template:** subject `Action required: your Analema password expires today`, with a link to `{{.URL}}` and the tracking image enabled.
+4. **Users & Groups:** one group with `Alice Mwangi`, `alice.mwangi@analema.internal`.
+5. **Campaign:** select the profile, page, template and group, set the URL to `http://10.10.30.10:8080`, and launch.
 
-**Attack, step 2: the user acts**
-1. On `WS01`, sign in to Roundcube as Alice, open the email and click the link.
+**Attack: the user acts**
+1. On `WS01`, sign in to Roundcube as Alice, open the email and click the link. GoPhish records the open and the click.
 2. Simulate the follow-on payload with the harmless encoded command:
    ```powershell
    powershell -EncodedCommand dwBoAG8AYQBtAGkA
@@ -177,11 +175,12 @@ You can use **GoPhish** instead, with a sending profile pointed at `10.10.20.40:
 
 **Expected telemetry**
 - **`MAIL01`:** Postfix log entries for the connection from `10.10.30.10`, the sender and recipient, and the stored message, plus the SPF result in the message headers (the sender domain is not covered by your SPF record).
-- **pfSense:** the logged connection from `WS01` to Kali on port 8080.
+- **OPNsense:** the logged connection from `WS01` to Kali on port 8080.
 - **`WS01`:** Sysmon network and process events, PowerShell script block logs and Security 4688.
+- **GoPhish:** a timeline of "Email Sent", "Email Opened" and "Clicked Link", which also gives you click-rate numbers for the write-up.
 
 **Expected detection**
-- Wazuh alerts from the Postfix logs and the pfSense connection, and custom rule `100100` (level 12) for the encoded command.
+- Wazuh alerts from the Postfix logs and the OPNsense connection, and custom rule `100100` (level 12) for the encoded command.
 - There is **no mail-content detection** yet. Use this as a backlog item for doc 07: a rule for mail from lookalike domains, and for SPF or DMARC failures.
 
 **Analyst response**
@@ -190,7 +189,7 @@ You can use **GoPhish** instead, with a sending profile pointed at `10.10.20.40:
 3. Follow **PB-003** for `WS01`: isolate it, check persistence and scope the same indicators on other hosts.
 4. Reset Alice's password if she entered credentials, and close the case with a summary.
 
-**Clean up:** remove the temporary firewall rule, stop the web server, and revert the `WS01` and `MAIL01` snapshots.
+**Clean up:** remove the temporary firewall rule, stop GoPhish, and revert the `WS01` and `MAIL01` snapshots.
 
 ### Scenario 5: Persistence
 
@@ -301,11 +300,10 @@ Put the best numbers in your main README, with a dashboard screenshot.
 
 ## Next level (optional)
 
-- **MITRE Caldera:** automate adversary emulation plans and compare detections across runs.
 - **Run the chain weekly,** and track MTTD and MTTR over time as you tune.
 - **Swap roles:** have a friend or colleague attack while you defend, to remove your own bias.
 - **Threat hunting:** after a scenario, search the logs for the technique **without** relying on alerts, and write down what you find.
-- **Add the vulnerability scanner** (Greenbone or Nessus Essentials) to model the "find, prioritise, patch, rescan" cycle.
+- **Add the vulnerability scanner** (Greenbone) to model the "find, prioritise, patch, rescan" cycle.
 
 ## Verification
 
@@ -320,7 +318,7 @@ Put the best numbers in your main README, with a dashboard screenshot.
 
 | Problem | Fix |
 |---|---|
-| Kali cannot reach CORP | Check the ATTACKER → CORP rule order, the Kali gateway (`10.10.30.1`) and pfSense interface assignments |
+| Kali cannot reach CORP | Check the ATTACKER → CORP rule order, the Kali gateway (`10.10.30.1`) and OPNsense interface assignments |
 | Kali can reach MGMT or the home network | A broad allow rule sits above your block rule. Fix the order and re-test |
 | No alert appears for an attack | Check the agent is active, the log source is collected, the rule fires in `wazuh-logtest` and the manager restarted |
 | Alert appears in Wazuh but not in TheHive | Check the level against the integration threshold, the SOAR workflow execution and the TheHive API key |

@@ -10,17 +10,7 @@ The SOAR (Security Orchestration, Automation and Response) layer is the glue. It
 
 ## Tool choice: Shuffle (self-hosted)
 
-This guide uses **Shuffle**, which is fully open source and runs inside the MGMT zone next to TheHive and Wazuh.
-
-| | Shuffle (self-hosted) | Tines (cloud) |
-|---|---|---|
-| Cost | Free, open source | Free community tier with limits that can change |
-| Location | Runs in your lab (`10.10.10.12`) | Runs in Tines's cloud |
-| Reaching TheHive | Direct, same subnet | Cloud cannot reach private lab addresses without a tunnel or exposing TheHive |
-| RAM cost | About 4 GB | None |
-| Best for | A fully self-contained lab | Learning a polished commercial tool, if you accept the connectivity workaround |
-
-Because TheHive and Wazuh sit on private addresses, Shuffle is the simpler and safer fit. A short Tines section at the end explains how the same flow maps over.
+This guide uses **Shuffle**, which is fully open source and runs inside the MGMT zone next to TheHive and Wazuh at `10.10.10.12`. Because TheHive and Wazuh sit on private addresses, a SOAR inside the lab can reach them directly, without tunnels or exposing anything to the internet.
 
 ## Architecture
 
@@ -60,7 +50,7 @@ Shuffle's own install notes ask for at least 2 GB of RAM. It runs an OpenSearch 
 - [ ] TheHive **service account API key** (`soar.service`) from doc 05
 - [ ] Free API keys: **VirusTotal** and **AbuseIPDB** (store in a password manager)
 - [ ] A **Slack workspace** you control, with a channel such as `#soc-alerts`
-- [ ] pfSense: MGMT → internet on `443` is allowed (see [02](02-network-design.md))
+- [ ] OPNsense: MGMT → internet on `443` is allowed (see [02](02-network-design.md))
 
 ## Steps
 
@@ -246,20 +236,6 @@ Put the Wazuh alert time in the TheHive alert (`date`) and compare it with the t
 - Add the Shuffle `.env`, API keys and the Slack webhook URL to `.gitignore` or keep them out of the repo entirely.
 - Snapshot the VM: "Shuffle workflow working".
 - Keep Shuffle reachable on the MGMT network only.
-
-## If you prefer Tines (cloud)
-
-The same flow maps over with these differences:
-
-| Shuffle | Tines |
-|---|---|
-| Workflow | Story |
-| Webhook trigger | Webhook action |
-| HTTP app | HTTP Request action |
-| Variables like `$exec.title` | Liquid templates like `{{ webhook.body.title }}` |
-| Slack app | Slack action or HTTP Request to the webhook |
-
-The main obstacle is connectivity. Tines cloud cannot reach `10.10.10.x`, and Wazuh would need to post to a public Tines URL, while Tines would need a route to TheHive. Tines offers a tunnel option for this, but its availability on the free tier can change, so check Tines's documentation. **Do not expose TheHive or Wazuh directly to the internet** to make this work.
 
 ## Verification
 

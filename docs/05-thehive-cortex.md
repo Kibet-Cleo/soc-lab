@@ -11,13 +11,13 @@ This stage ends with a working TheHive and Cortex pair, analyst accounts with ro
 
 ## Version note
 
-StrangeBee's current documentation is titled **TheHive 6**, and TheHive 5.x remains documented. The deployment method below (the official `StrangeBeeCorp/docker` repository with `docker compose`) is the same approach in both. Menu names and a few features differ between versions, so follow your own screens and note the version you deployed in the Result section. TheHive's **Community edition** is free but needs a licence key, and its limits can change, so check StrangeBee's licence page before you start.
+StrangeBee's current documentation is titled **TheHive 6**, and TheHive 5.x remains documented. The deployment method below (the official `StrangeBeeCorp/docker` repository with `docker compose`) is the same approach in both. Menu names and a few features differ between versions, so follow your own screens and note the version you deployed in the Result section. TheHive's **Community edition** is free for on-premises use but needs a licence key from the StrangeBee licence portal. At the time of writing, StrangeBee's pricing page lists it as free for **2 users and 1 organisation**, and its licence terms decide what use counts as permitted, so check both pages before you start. **Cortex** is a separate, open-source project and does not need a licence.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    S[SOAR<br/>Tines / Shuffle] -->|API: create alert| T
+    S[SOAR<br/>Shuffle] -->|API: create alert| T
     subgraph TH[TheHive + Cortex VM - 10.10.10.11]
       N[Nginx<br/>HTTPS 443] --> T[TheHive<br/>app]
       T --> C1[(Cassandra<br/>database)]
@@ -44,7 +44,7 @@ TheHive uses **Cassandra** for data and **Elasticsearch** for indexing. Cortex h
 | Network | `vmbr1` (MGMT), VirtIO |
 | Static IP | `10.10.10.11/24`, gateway `10.10.10.1`, DNS `10.10.10.1` |
 
-**RAM planning:** with Wazuh (8 GB), TheHive (8 GB), the domain controller, workstation and Linux server, you are close to the limit of a 32 GB host. Keep Kali and optional tools powered off until needed, and consider using **Tines cloud** instead of a self-hosted Shuffle VM.
+**RAM planning:** with Wazuh (8 GB), TheHive (8 GB), the domain controller, workstation and Linux server, you are close to the limit of a 32 GB host. Keep Kali and optional tools powered off until needed.
 
 ## Prerequisites
 
@@ -53,7 +53,7 @@ TheHive uses **Cassandra** for data and **Elasticsearch** for indexing. Cortex h
 - [ ] Internet access from the MGMT zone (images and packages are downloaded)
 - [ ] A **TheHive Community licence** requested from StrangeBee
 - [ ] Free API keys ready: VirusTotal and AbuseIPDB (kept in a password manager, never in the repo)
-- [ ] pfSense firewall rule: admin PC → `10.10.10.11` on `443` and `9001` (see [02](02-network-design.md))
+- [ ] OPNsense firewall rule: admin PC → `10.10.10.11` on `443` and `9001` (see [02](02-network-design.md))
 
 ## Steps
 
@@ -119,19 +119,19 @@ All services (Cassandra, Elasticsearch, TheHive and Nginx) should show as runnin
 Platform administration is separate from daily SOC work, so create an organisation for the SOC.
 
 1. **Create an organisation**, for example `SOC-Lab`.
-2. **Create users** in that organisation, one per role. Use a **profile** for each:
+2. **Create users** in that organisation. The Community licence covers **two licensed users**, so plan around that limit. As far as StrangeBee's documentation states, **service accounts** (API only) and users with no licensed permissions, such as read-only users, do not count toward it:
 
-| User | Role | Profile |
-|---|---|---|
-| `t1.analyst` | Tier 1 analyst | `analyst` |
-| `t2.analyst` | Tier 2 analyst | `analyst` |
-| `soc.lead` | SOC lead | `org-admin` |
-| `soar.service` | Service account for the SOAR | `analyst` (API key only) |
-| `viewer` | Read-only reviewer | `read-only` |
+| User | Role | Profile | Counts toward the 2-user limit? |
+|---|---|---|---|
+| `t1.analyst` | Tier 1 analyst: triage and escalate | `analyst` | Yes |
+| `t2.lead` | Tier 2 analyst **and** SOC lead (you switch hats) | `org-admin` | Yes |
+| `soar.service` | Service account for the SOAR (API key only, no UI login) | service user with `analyst` rights | No |
+| `viewer` | Read-only reviewer (for demos and portfolio screenshots) | `read-only` | No |
 
-3. Set strong passwords for each human user. For the service account, generate an **API key** and store it in your password manager.
+3. Set strong passwords for the human users. For the service account, generate an **API key** and store it in your password manager.
+4. Check **licence usage** in platform administration, and confirm the limit and the user types against StrangeBee's licence guide for your version.
 
-Using separate users makes assignment, audit logs and shift handover realistic.
+Even with two licensed users, separate accounts keep assignment, audit logs and shift handover realistic. Alerts go to Tier 1, then cases are assigned to `t2.lead`.
 
 ### 6. Configure the SOC workflow
 
@@ -206,7 +206,7 @@ curl -k -X POST https://10.10.10.11/api/v1/alert \
     ]
   }'
 ```
-Check the API documentation for your version in case a field name differs. The alert should appear in the **Alerts** queue. Promote it to a case, assign it to `t2.analyst` and apply the Brute Force template.
+Check the API documentation for your version in case a field name differs. The alert should appear in the **Alerts** queue. Promote it to a case, assign it to `t2.lead` and apply the Brute Force template.
 
 ### 11. Back up and snapshot
 - Use the stack's `backup.sh` script for a **cold backup** (it stops the stack briefly), and store the backup outside the VM.
@@ -224,7 +224,7 @@ Check the API documentation for your version in case a field name differs. The a
 
 - [ ] `docker compose ps` shows all containers running in both stacks.
 - [ ] `https://10.10.10.11` loads and the licence shows as active.
-- [ ] You can sign in as each role and see the permissions you expect (the read-only user cannot edit).
+- [ ] You can sign in as each user and see the permissions you expect (the read-only user cannot edit).
 - [ ] The test alert from the API appears, can be promoted to a case, and shows the template tasks.
 - [ ] TheHive shows the Cortex server as connected, and an analyzer run on `203.0.113.50` or a known IP returns a report.
 - [ ] Cases can be assigned and closed with a summary, and the audit log shows the actions.
@@ -239,7 +239,7 @@ _Add screenshots and command output here._
 | Elasticsearch exits immediately | Set `vm.max_map_count=262144` and confirm the VM has enough RAM |
 | Out of memory or very slow | Increase the VM to 10 GB or more, or stop other VMs. Check StrangeBee's performance and JVM memory guidance |
 | Permission errors on mounted folders | Run the stack as the same user that ran `init.sh`, and use the provided `check_permissions.sh` |
-| Cannot reach the web interface | Check `docker compose ps`, the Nginx container, the pfSense rule for your admin PC and the static route |
+| Cannot reach the web interface | Check `docker compose ps`, the Nginx container, the OPNsense rule for your admin PC and the static route |
 | Licence not accepted | Re-check the key, the system clock and StrangeBee's licence guide |
 | Cortex shows an Elasticsearch error | Wait for Elasticsearch to start, then update the Cortex database again |
 | Analyzers fail or stay pending | The first run downloads images. Check Docker socket access, internet access and the analyzer API keys |

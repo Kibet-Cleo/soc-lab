@@ -119,7 +119,7 @@ flowchart TD
 ## Containment
 
 **1. Attempts only, no success**
-- [ ] Block the source IP at the firewall/pfSense, or via Wazuh active response (`firewall-drop`).
+- [ ] Block the source IP at the OPNsense firewall, or via Wazuh active response (`firewall-drop`).
   ```bash
   # Linux host (temporary example)
   sudo ufw deny from <SOURCE_IP>
@@ -190,7 +190,7 @@ Create these tasks automatically when a case is created from this playbook:
 | 7 | Recover and monitor | Tier 2 |
 | 8 | Close case, report and tuning ticket | SOC Lead |
 
-## Automation opportunities (Tines / Shuffle)
+## Automation opportunities (Shuffle)
 
 - Auto-enrich the source IP (AbuseIPDB, VirusTotal) and attach results to the TheHive alert.
 - Auto-deduplicate repeated alerts from the same source IP within 15 minutes.

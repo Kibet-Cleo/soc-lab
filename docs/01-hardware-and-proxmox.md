@@ -12,8 +12,8 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 (tower) |
 | CPU | Intel Xeon E3-1225 v5, 3.30 GHz, 4 cores / 4 threads |
-| RAM | 62 GB DDR4 ECC UDIMM_ |
-| Storage | 1 TB 3.5-inch LFF SATA HDD |
+| RAM | _fill in: upgraded from 8 GB to ___ GB DDR4 ECC UDIMM_ |
+| Storage | _fill in: model, size, SSD or HDD_ |
 | Network | Onboard gigabit NIC _(add a second NIC if you build physical segmentation)_ |
 | Remote management | None (a monitor and keyboard are needed for install) |
 
@@ -108,7 +108,7 @@ apt full-upgrade -y
 
 ### 7. Prepare storage
 1. Go to **Datacenter → Storage** and confirm `local` (ISOs, backups) and `local-lvm` (VM disks), or your own layout.
-2. Upload ISOs: **local → ISO Images → Upload** (Ubuntu Server, Windows Server, Windows 10/11, Kali, pfSense or OPNsense).
+2. Upload ISOs: **local → ISO Images → Upload** (Ubuntu Server, Windows Server, Windows 10, Kali, OPNsense).
 3. Upload VirtIO drivers for Windows guests (the `virtio-win.iso` from the Fedora project) so Windows can use fast disk and network devices.
 
 ### 8. Basic hardening
@@ -126,13 +126,13 @@ With **32 GB RAM and 4 threads**, a starting allocation looks like this. The mai
 |---|---|---|---|---|
 | Wazuh (all-in-one) | 2 | 6-8 GB | 100 GB | Indexer is the main memory user |
 | TheHive + Cortex (Docker) | 2 | 6 GB | 60 GB | Elasticsearch, Cassandra and Cortex |
-| SOAR (Shuffle) | 2 | 3-4 GB | 40 GB | Use Tines cloud instead to save RAM |
+| SOAR (Shuffle) | 2 | 3-4 GB | 40 GB | Self-hosted SOAR in the MGMT zone |
 | Windows Server (AD DS) | 2 | 3 GB | 60 GB | Domain controller |
-| Windows 10/11 | 2 | 3 GB | 60 GB | Victim workstation, Sysmon and Wazuh agent |
+| Windows 10 | 2 | 3 GB | 60 GB | Victim workstation, Sysmon and Wazuh agent |
 | Ubuntu Server | 1 | 2 GB | 30 GB | Victim server (SSH, web app) |
 | Mail server `MAIL01` (iRedMail) | 2 | 6 GB | 60 GB | Staff mailboxes, phishing scenarios |
 | Kali Linux | 2 | 3 GB | 50 GB | Attacker, start only when needed |
-| pfSense / OPNsense | 1 | 1-2 GB | 16 GB | Gateway, segmentation and Suricata |
+| OPNsense | 2 | 4 GB | 20 GB | Gateway, segmentation and Suricata IDS |
 
 **Notes**
 - The total allocated is more than 32 GB if everything runs at once, so keep the attacker, the second Windows VM and optional tools **powered off until needed**.

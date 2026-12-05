@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Deploy **Wazuh** as the SIEM/XDR at the centre of the lab. Wazuh collects logs from Windows and Linux endpoints (and from pfSense), applies detection rules mapped to MITRE ATT&CK, monitors file integrity, assesses configuration and detects vulnerabilities. Its alerts feed the SOAR and TheHive pipeline built later.
+Deploy **Wazuh** as the SIEM/XDR at the centre of the lab. Wazuh collects logs from Windows and Linux endpoints (and from OPNsense), applies detection rules mapped to MITRE ATT&CK, monitors file integrity, assesses configuration and detects vulnerabilities. Its alerts feed the SOAR and TheHive pipeline built later.
 
-This stage ends with a working Wazuh server (manager, indexer and dashboard on one VM), the first agents enrolled, and pfSense logs flowing in.
+This stage ends with a working Wazuh server (manager, indexer and dashboard on one VM), the first agents enrolled, and OPNsense logs flowing in.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ This stage ends with a working Wazuh server (manager, indexer and dashboard on o
 flowchart LR
     A[Windows agents] -->|1514/tcp| M
     B[Linux agents] -->|1514/tcp| M
-    P[pfSense syslog] -->|514/udp| M
+    P[OPNsense syslog] -->|514/udp| M
     subgraph W[Wazuh VM 10.10.10.10]
       M[Wazuh manager<br/>rules, decoders] --> I[Wazuh indexer<br/>OpenSearch]
       I --> D[Wazuh dashboard<br/>443/tcp]
@@ -40,7 +40,7 @@ Wazuh's documentation lists 4 vCPU and 8 GB RAM as the recommended size for a sm
 
 ## Prerequisites
 
-- [ ] Proxmox and pfSense working ([01](01-hardware-and-proxmox.md), [02](02-network-design.md))
+- [ ] Proxmox and OPNsense working ([01](01-hardware-and-proxmox.md), [02](02-network-design.md))
 - [ ] Ubuntu Server 24.04 ISO uploaded to Proxmox
 - [ ] Internet access from the MGMT zone (the installer downloads packages)
 - [ ] A password manager ready for the generated credentials
@@ -135,7 +135,7 @@ Use the dashboard to generate the exact commands for your version: **Agents → 
 | Endpoint | Method |
 |---|---|
 | Ubuntu server | Run the generated `apt`-based commands, then `sudo systemctl enable --now wazuh-agent` |
-| Windows 10/11 and Windows Server | Run the generated command in an **elevated PowerShell**, then `NET START WazuhSvc` |
+| Windows 10 and Windows Server | Run the generated command in an **elevated PowerShell**, then `NET START WazuhSvc` |
 
 Organise agents into **groups** (Agents → Groups), for example `windows`, `linux` and `domain-controllers`, so that each group gets its own configuration and log collection.
 
@@ -145,7 +145,7 @@ Test-NetConnection 10.10.10.10 -Port 1514
 Test-NetConnection 10.10.10.10 -Port 1515
 ```
 
-### 9. Receive pfSense logs
+### 9. Receive OPNsense logs
 
 On the Wazuh VM, add a syslog listener to the manager configuration:
 ```bash
@@ -165,7 +165,7 @@ Restart the manager:
 ```bash
 sudo systemctl restart wazuh-manager
 ```
-On pfSense, go to **Status → System Logs → Settings**, enable **Remote Logging**, set the remote log server to `10.10.10.10:514` and tick the categories you want (firewall events, system, and so on). Wazuh includes pfSense decoders, so firewall events appear as alerts.
+On OPNsense, go to **System → Settings → Logging / Targets** and add a target: transport **UDP**, hostname `10.10.10.10`, port `514`, and the applications you want (firewall filter log, intrusion detection, system). Wazuh ships decoders for the OPNsense firewall log format, which OPNsense's filter log closely resembles. Confirm in the dashboard that the events are decoded. If they are not, write a custom decoder for the OPNsense log lines (see [07](07-detection-engineering.md)).
 
 ### 10. Turn on core detection features
 
@@ -194,7 +194,7 @@ The indexer stores every alert, and a lab fills the disk surprisingly fast once 
 
 ### 12. Prepare for the SOAR pipeline (preview)
 
-Later, in [06 - SOAR Integration](06-soar-integration.md), Wazuh will send alerts to Tines/Shuffle with an `<integration>` block in `ossec.conf`, filtered by alert level (for example level 10 and above). Keep your API keys and webhook URLs **out of the repository**.
+Later, in [06 - SOAR Integration](06-soar-integration.md), Wazuh will send alerts to Shuffle with an `<integration>` block in `ossec.conf`, filtered by alert level (for example level 10 and above). Keep your API keys and webhook URLs **out of the repository**.
 
 ### 13. Snapshot and back up
 - Snapshot the VM: "Wazuh installed, agents enrolled".
@@ -216,7 +216,7 @@ Later, in [06 - SOAR Integration](06-soar-integration.md), Wazuh will send alert
   ```
   Then search **Threat Hunting / Events** for the user creation and deletion alerts.
 - [ ] A few failed SSH logins to the Ubuntu agent appear as authentication failure alerts.
-- [ ] pfSense firewall events appear in the dashboard.
+- [ ] OPNsense firewall events appear in the dashboard.
 - [ ] The MITRE ATT&CK view shows technique mappings.
 
 _Add screenshots and command output here._
@@ -227,11 +227,11 @@ _Add screenshots and command output here._
 |---|---|
 | Installer fails to download packages | Check the VM's DNS, gateway and the MGMT → internet firewall rule |
 | Installer reports not enough memory or hangs | Increase the VM to 8 GB RAM and re-run |
-| Dashboard does not load | Check `systemctl status wazuh-dashboard`, the static route on your PC, and the pfSense WAN rule for the admin PC |
+| Dashboard does not load | Check `systemctl status wazuh-dashboard`, the static route on your PC, and the OPNsense WAN rule for the admin PC |
 | "Wazuh dashboard server is not ready yet" | Wait a few minutes after boot, then check `wazuh-indexer` is running |
 | Agent stays "Never connected" | Check the CORP → MGMT rule for 1514 and 1515, the manager IP in the agent config (`ossec.conf`) and the agent service |
 | Agent shows "Disconnected" | Check the agent service, firewall, and clock differences |
-| No pfSense logs | Check pfSense remote logging, the `allowed-ips` value, port `514/udp` and restart the manager |
+| No OPNsense logs | Check OPNsense remote logging, the `allowed-ips` value, port `514/udp` and restart the manager |
 | Indexer uses all RAM or crashes | Reduce the JVM heap to match the VM RAM, or give the VM more memory |
 | Disk filling fast | Shorten retention, reduce noisy log sources, or enlarge the disk |
 | Certificate warning in the browser | Expected with the self-signed certificate. Replace it later with your own CA if you want |
@@ -241,7 +241,7 @@ _Add screenshots and command output here._
 - `images/03-wazuh-dashboard.png`
 - `images/03-agents-active.png`
 - `images/03-mitre-attack.png`
-- `images/03-pfsense-events.png`
+- `images/03-opnsense-events.png`
 
 ## Result
 

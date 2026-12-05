@@ -11,7 +11,7 @@ This stage ends with a domain controller, a Windows workstation and an Ubuntu se
 | Host | Zone | IP | Role | Telemetry |
 |---|---|---|---|---|
 | `DC01` | CORP | `10.10.20.10` | Domain controller, DNS (`analema.internal`) | Windows Security, Sysmon, PowerShell, Wazuh agent |
-| `WS01` | CORP | `10.10.20.21` | Windows 10/11 workstation (domain-joined) | Windows Security, Sysmon, PowerShell, Wazuh agent |
+| `WS01` | CORP | `10.10.20.21` | Windows 10 workstation (domain-joined) | Windows Security, Sysmon, PowerShell, Wazuh agent |
 | `LNX01` | CORP | `10.10.20.31` | Ubuntu server (SSH, web app) | auth logs, auditd, Wazuh agent |
 | `MAIL01` | CORP | `10.10.20.40` | Mail server (iRedMail: Postfix, Dovecot, Roundcube) | mail and Dovecot logs, Wazuh agent |
 
@@ -19,7 +19,7 @@ This stage ends with a domain controller, a Windows workstation and an Ubuntu se
 
 - [ ] Wazuh running and reachable on `10.10.10.10` ([03](03-wazuh-setup.md))
 - [ ] CORP → MGMT firewall rule for ports `1514/tcp` and `1515/tcp` ([02](02-network-design.md))
-- [ ] ISOs uploaded: Windows Server (evaluation), Windows 10/11 (evaluation), Ubuntu Server
+- [ ] ISOs uploaded: Windows Server (evaluation), Windows 10 (evaluation), Ubuntu Server
 - [ ] VirtIO driver ISO uploaded for the Windows VMs
 - [ ] Agent groups planned in Wazuh: `windows`, `linux`, `domain-controllers`
 
@@ -29,13 +29,13 @@ This stage ends with a domain controller, a Windows workstation and an Ubuntu se
 
 | VM | vCPU | RAM | Disk | Notes |
 |---|---|---|---|---|
-| `DC01` | 2 | 3-4 GB | 60 GB | Windows Server, bridge `vmbr2` |
-| `WS01` | 2 | 3-4 GB | 60 GB | Windows 10/11, bridge `vmbr2` |
+| `DC01` | 2 | 3-4 GB | 60 GB | Windows Server 2025 Standard (evaluation), bridge `vmbr2` |
+| `WS01` | 2 | 3-4 GB | 60 GB | Windows 10 Enterprise (evaluation), bridge `vmbr2` |
 | `LNX01` | 1 | 2 GB | 30 GB | Ubuntu Server, bridge `vmbr2` |
 | `MAIL01` | 2 | 6 GB | 60 GB | Ubuntu Server, bridge `vmbr2` (built in step 14) |
 
 - Use VirtIO disk and network devices and load the VirtIO drivers during the Windows install.
-- **Windows 11** needs UEFI (OVMF) and a virtual TPM. In Proxmox, set the BIOS to `OVMF (UEFI)`, add an **EFI disk** and a **TPM state** disk, and use machine type `q35`.
+- **Windows 10:** download the Windows 10 Enterprise evaluation from Microsoft's Evaluation Center (check the edition and licence terms on the page). Standard Windows 10 editions have passed their end-of-support date and no longer get regular security updates. That is acceptable in an isolated lab, but the VM must never be exposed to the internet. A Windows 11 workstation (`WS02`) can be added later as an extra endpoint.
 - Install the **QEMU guest agent** in each guest.
 - Take a snapshot of each VM after the clean OS install.
 
@@ -54,7 +54,7 @@ Install-ADDSForest -DomainName "analema.internal" -DomainNetbiosName "ANALEMA" -
 ```
 The server restarts when finished.
 
-Set the DNS forwarder so the domain can resolve internet names through pfSense:
+Set the DNS forwarder so the domain can resolve internet names through OPNsense:
 ```powershell
 Add-DnsServerForwarder -IPAddress 10.10.20.1
 ```
@@ -176,7 +176,7 @@ The events appear in `Microsoft-Windows-PowerShell/Operational` (Event ID **4104
 Sysmon records process creation, network connections, file creation, registry changes, DNS queries and more.
 
 1. Download **Sysmon** from Microsoft Sysinternals.
-2. Download a well-known community configuration, for example **SwiftOnSecurity `sysmon-config`** or **Olaf Hartong `sysmon-modular`**, from their GitHub repositories. Review it before use.
+2. Download the community configuration **SwiftOnSecurity `sysmon-config`** from its GitHub repository. Review it before use.
 3. Install it (elevated PowerShell, in the folder with both files):
    ```powershell
    .\Sysmon64.exe -accepteula -i sysmonconfig.xml
@@ -300,7 +300,7 @@ A SOC is mostly noise. Make the lab less sterile:
 Phishing is one of the most common attacks, so Analema needs real mailboxes. **iRedMail** installs Postfix (SMTP), Dovecot (IMAP), spam and antivirus filtering, and Roundcube (webmail) on one server. Check iRedMail's website for the supported Ubuntu release before you build, and install it on a **clean** server because it expects to own the machine.
 
 **14.1 Create the VM**
-- Ubuntu Server (a release supported by iRedMail), 2 vCPU, 6 GB RAM, 60 GB disk, bridge `vmbr2`.
+- Ubuntu Server 24.04 LTS (confirm on iRedMail's site that it is supported, and if it is not, use the newest Ubuntu LTS that iRedMail lists for this one VM), 2 vCPU, 6 GB RAM, 60 GB disk, bridge `vmbr2`.
 - Static IP `10.10.20.40/24`, gateway `10.10.20.1`, DNS `10.10.20.10`.
 - Set a fully qualified hostname and hosts entry (iRedMail requires an FQDN):
   ```bash
@@ -361,7 +361,7 @@ Add them in **iRedAdmin** (`https://mail.analema.internal/iredadmin/`), or use t
   Wazuh ships with decoders and rules for Postfix and Dovecot, so authentication failures and mail events appear as alerts.
 
 **14.6b Safety and noise notes**
-- **Keep lab mail inside the lab.** The pfSense rule from [02](02-network-design.md) blocks `MAIL01` from sending SMTP to the internet.
+- **Keep lab mail inside the lab.** The OPNsense rule from [02](02-network-design.md) blocks `MAIL01` from sending SMTP to the internet.
 - iRedMail enables **Fail2ban**, which bans IPs after repeated failures. That is realistic, but it will interrupt brute force tests against SSH or IMAP. Record when you change it for a test.
 - Take a snapshot after the mailboxes work.
 
@@ -402,8 +402,7 @@ _Add screenshots and command output here._
 | Windows domain join fails | The client's DNS must be the domain controller. Test with `nslookup analema.internal` |
 | No Event 4688 command lines | Enable the command-line registry setting and the "Process Creation" audit policy |
 | Too much noise from Sysmon | Tune the config with exclusions, and use a quieter community config at first |
-| Windows 11 will not install | Add a vTPM and an EFI disk, and use `OVMF` and `q35` |
-| Clocks differ between hosts | Fix NTP (DC as time source for the domain, pfSense for Linux). Time skew breaks Kerberos |
+| Clocks differ between hosts | Fix NTP (DC as time source for the domain, OPNsense for Linux). Time skew breaks Kerberos |
 | auditd floods the log | Remove the broad `execve` rule or limit it to root, and tune with `-F` filters |
 
 ## Screenshots

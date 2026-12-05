@@ -29,8 +29,8 @@ The lab simulates **Analema**, a fictional IT services and IT consulting company
 flowchart LR
     A[Windows / Linux endpoints<br/>Wazuh agent + Sysmon] --> B[Wazuh<br/>SIEM / XDR]
     M[Mail server<br/>iRedMail] --> B
-    N[Suricata / Zeek] --> B
-    B -->|webhook| C[Tines / Shuffle<br/>SOAR]
+    N[Suricata] --> B
+    B -->|webhook| C[Shuffle<br/>SOAR]
     C -->|enrich| D[VirusTotal / AbuseIPDB / MISP]
     C --> E[TheHive<br/>alerts and cases]
     C --> F[Slack<br/>notifications]
@@ -47,12 +47,12 @@ _Replace with your own diagram and add it to `images/`._
 | SIEM / XDR | Wazuh |
 | Case management | TheHive |
 | Enrichment | Cortex, VirusTotal, AbuseIPDB |
-| SOAR | Tines / Shuffle |
+| SOAR | Shuffle |
 | ChatOps | Slack |
-| Network detection | Suricata, Zeek |
+| Network detection | Suricata |
 | DFIR | Velociraptor |
-| Attack simulation | Atomic Red Team, Caldera, Kali Linux |
-| Firewall | pfSense / OPNsense |
+| Attack simulation | Atomic Red Team, GoPhish, Kali Linux |
+| Firewall | OPNsense |
 | Mail server | iRedMail (Postfix, Dovecot, Roundcube) |
 
 ## Hardware
@@ -61,8 +61,8 @@ _Replace with your own diagram and add it to `images/`._
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 |
 | CPU | Intel Xeon E3-1225 v5 (4C/4T) |
-| RAM | 64 GB |
-| Storage | 1 TB |
+| RAM | _fill in_ |
+| Storage | _fill in_ |
 
 ## Lab network
 

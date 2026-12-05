@@ -106,14 +106,9 @@ flowchart TD
 - [ ] Review the user's endpoint for downloads and new processes (Sysmon Events 1, 11, 22).
 
 **If credentials were entered, review account activity**
-- [ ] Sign-in logs for the account from the time of the click: unfamiliar IPs, countries, user agents, legacy protocols, failed MFA prompts.
-- [ ] **Mailbox changes:** new inbox rules, forwarding, delegates, OAuth app consents.
-  ```powershell
-  # Microsoft 365 / Exchange Online (cloud example)
-  Get-InboxRule -Mailbox user@domain.com | Select Name, Enabled, ForwardTo, RedirectTo, DeleteMessage
-  Get-Mailbox user@domain.com | Select ForwardingAddress, ForwardingSmtpAddress
-  ```
-  **Lab mail server (iRedMail, Postfix and Dovecot):**
+- [ ] Authentication logs for the account from the time of the click (Windows Security events on `DC01`, and Dovecot logins on `MAIL01`): unfamiliar source IPs, odd hours, failed attempts.
+- [ ] **Mailbox changes:** new mail filters, forwarding addresses or delegated access.
+  **On the mail server (iRedMail: Postfix and Dovecot):**
   ```bash
   # Trace one message through the mail log by queue ID
   sudo grep "<QUEUE_ID>" /var/log/mail.log
@@ -137,13 +132,7 @@ flowchart TD
 ## Containment
 
 - [ ] **Purge the email from all mailboxes** (get SOC Lead approval for large purges):
-  ```powershell
-  # Microsoft 365 Compliance (example)
-  New-ComplianceSearch -Name "Phish-<ID>" -ExchangeLocation All -ContentMatchQuery 'from:"sender@bad.com" AND subject:"<SUBJECT>"'
-  Start-ComplianceSearch -Identity "Phish-<ID>"
-  New-ComplianceSearchAction -SearchName "Phish-<ID>" -Purge -PurgeType SoftDelete
-  ```
-  **Lab mail server (Postfix and Dovecot):**
+  **On the mail server (Postfix and Dovecot):**
   ```bash
   # Preview, then delete the message from every mailbox (run the preview first)
   sudo doveadm search  -A mailbox INBOX from it-support@analema-support.example
@@ -153,21 +142,15 @@ flowchart TD
   sudo postmap /etc/postfix/sender_access      # the file must also be referenced by smtpd_sender_restrictions
   sudo postfix reload
   ```
-  For other platforms, use the gateway's "remove delivered email" feature.
 - [ ] **Block the IOCs:**
   - Sender address and domain on the mail gateway
-  - Malicious URLs and domains on the proxy, DNS filter and firewall/pfSense
+  - Malicious URLs and domains on the proxy, DNS filter and OPNsense firewall
   - Attachment hashes on AV/EDR
 - [ ] **If credentials were entered:**
   - [ ] Reset the password immediately.
-  - [ ] **Revoke all sessions and tokens:**
-    ```powershell
-    Revoke-MgUserSignInSession -UserId user@domain.com
-    ```
-    Lab mail server: reset the mailbox password in iRedAdmin, then end active sessions with `sudo doveadm kick user@analema.internal`. Reset the AD password too, since the account exists in both places.
-  - [ ] Review and reset MFA methods (attackers sometimes register their own).
-  - [ ] Remove malicious inbox rules, forwarding and OAuth app grants.
-  - [ ] Temporarily block sign-in for high-risk accounts until verified.
+  - [ ] **End all active sessions:** reset the mailbox password in iRedAdmin, then run `sudo doveadm kick user@analema.internal` on `MAIL01`. Reset the Active Directory password too, since the account exists in both places.
+  - [ ] Review the account's mail filters and forwarding addresses (Roundcube: Settings, Filters; iRedAdmin: user profile), and remove anything the attacker added.
+  - [ ] Temporarily disable the account in Active Directory until it is verified clean.
 - [ ] **If malware was executed:** isolate the endpoint and follow the Malware playbook PB-003.
 - [ ] **If payment fraud is suspected (business email compromise):** alert finance immediately and ask the bank to recall or hold the transfer.
 - [ ] Warn affected users and, for a campaign, send a short alert to staff describing what to look for.
@@ -175,12 +158,12 @@ flowchart TD
 ## Eradication and recovery
 
 - [ ] Confirm the email is gone from all mailboxes, including shared mailboxes and archives.
-- [ ] Verify the compromised account is clean: no rules, forwarding, delegates, OAuth apps or unfamiliar MFA devices.
+- [ ] Verify the compromised account is clean: no mail filters, forwarding addresses or delegated access.
 - [ ] Re-enable the account only after the password reset, MFA review and endpoint check.
 - [ ] Rotate credentials on other systems where the same password was used.
 - [ ] Rebuild or restore any endpoint that executed malware.
 - [ ] **Harden:**
-  - Enforce MFA (prefer phishing-resistant methods such as FIDO2) and conditional access
+  - Enforce multi-factor authentication where the platform supports it
   - Strengthen SPF, DKIM and DMARC (`p=quarantine` or `p=reject`) on your domains
   - Block risky attachment types and external-sender macros
   - Add external-sender banners and safe-link rewriting
@@ -221,7 +204,7 @@ flowchart TD
 | 9 | Monitor for 7 days | Tier 1 |
 | 10 | Close case, report, awareness feedback and tuning tickets | SOC Lead |
 
-## Automation opportunities (Tines / Shuffle)
+## Automation opportunities (Shuffle)
 
 - Receive reported emails from the phishing mailbox (`phishing@analema.internal` on `MAIL01`) and create a TheHive alert automatically. Shuffle can read a mailbox with its email trigger or an IMAP action, which you set up in doc 06.
 - Extract URLs, domains, IPs and hashes from the email and enrich them (VirusTotal, urlscan.io, AbuseIPDB, Cortex).
