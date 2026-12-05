@@ -251,7 +251,7 @@ Build a simple coverage table, keep it in the README of `detections/`, and updat
 
 | Tactic | Technique | Detection | Tested | Notes |
 |---|---|---|---|---|
-| Initial Access | T1566 Phishing | Gateway / manual | Partly | See phishing playbook |
+| Initial Access | T1566 Phishing | `MAIL01` mail logs plus manual triage (PB-002) | Partly | Mail-log detections are in the backlog (lookalike sender domain, SPF or DMARC failure, burst of identical messages) |
 | Execution | T1059.001 PowerShell | 100100 | Yes | |
 | Persistence | T1053.005 Scheduled Task | 100140 | Yes | |
 | Credential Access | T1110 Brute Force | 5763 (built in) + 100110 | Yes | |

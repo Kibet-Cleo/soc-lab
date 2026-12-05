@@ -12,8 +12,8 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 (tower) |
 | CPU | Intel Xeon E3-1225 v5, 3.30 GHz, 4 cores / 4 threads |
-| RAM | Upgraded from 8 GB to 32 GB DDR4 ECC UDIMM |
-| Storage | 1TB HDD |
+| RAM | _fill in: upgraded from 8 GB to ___ GB DDR4 ECC UDIMM_ |
+| Storage | _fill in: model, size, SSD or HDD_ |
 | Network | Onboard gigabit NIC _(add a second NIC if you build physical segmentation)_ |
 | Remote management | None (a monitor and keyboard are needed for install) |
 
@@ -31,7 +31,7 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 ## Prerequisites
 
 - [ ] RAM upgrade installed and recognised in the BIOS
-- [ ] SSD/HDD installed for VM storage
+- [ ] SSD installed for VM storage
 - [ ] A second computer to create the USB installer and use the Proxmox web UI
 - [ ] USB stick of 8 GB or more (it will be erased)
 - [ ] A monitor, keyboard and network cable for the server
@@ -43,7 +43,7 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 ### 1. Verify the hardware
 1. Power on and press **F9** to enter System Utilities (the BIOS on HPE ProLiant servers).
 2. Confirm the installed **memory total** and the **CPU model** match the table above.
-3. Confirm the SSD/HDD is detected.
+3. Confirm the SSD is detected.
 
 ### 2. Configure the BIOS
 In System Utilities, check or enable (menu names vary by BIOS version):
@@ -120,7 +120,7 @@ apt full-upgrade -y
 
 ### 9. Plan VM resources
 
-With **32 GB RAM and 4 threads**, a starting allocation looks like this. Adjust to match your real RAM and keep about **2 GB for Proxmox itself**.
+With **32 GB RAM and 4 threads**, a starting allocation looks like this. The mail server adds about 6 GB, so **48 to 64 GB of RAM is recommended** for the full lab (the ML10 Gen9 supports up to 64 GB of ECC UDIMM, so check HPE's QuickSpecs). Adjust to match your real RAM and keep about **2 GB for Proxmox itself**.
 
 | VM | vCPU | RAM | Disk | Notes |
 |---|---|---|---|---|
@@ -130,6 +130,7 @@ With **32 GB RAM and 4 threads**, a starting allocation looks like this. Adjust 
 | Windows Server (AD DS) | 2 | 3 GB | 60 GB | Domain controller |
 | Windows 10/11 | 2 | 3 GB | 60 GB | Victim workstation, Sysmon and Wazuh agent |
 | Ubuntu Server | 1 | 2 GB | 30 GB | Victim server (SSH, web app) |
+| Mail server `MAIL01` (iRedMail) | 2 | 6 GB | 60 GB | Staff mailboxes, phishing scenarios |
 | Kali Linux | 2 | 3 GB | 50 GB | Attacker, start only when needed |
 | pfSense / OPNsense | 1 | 1-2 GB | 16 GB | Gateway, segmentation and Suricata |
 

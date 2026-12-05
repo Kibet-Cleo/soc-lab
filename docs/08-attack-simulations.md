@@ -36,7 +36,7 @@ flowchart LR
 
 | Tool | Where | Used for |
 |---|---|---|
-| **Kali Linux** | `10.10.30.10` (ATTACKER) | Nmap, Hydra, NetExec, Impacket |
+| **Kali Linux** | `10.10.30.10` (ATTACKER) | Nmap, Hydra, NetExec, Impacket, swaks (mail sending) |
 | **Atomic Red Team** | `WS01` and `DC01` | Small, technique-level tests mapped to ATT&CK |
 | **GoPhish** (optional) | Kali or a small VM | Phishing simulation to lab mailboxes |
 | **MITRE Caldera** (optional) | Separate VM | Automated adversary emulation, once the lab is stable |
@@ -68,6 +68,7 @@ ping -c 2 10.10.20.1
 - [ ] Everything from docs 01 to 07 is working: agents active, Sysmon and PowerShell logs flowing, custom rules deployed, SOAR creating TheHive alerts
 - [ ] Kali VM built on `vmbr3` with a static IP, and snapshotted
 - [ ] Time synchronised on every VM (log correlation depends on it)
+- [ ] The mail server `MAIL01` works and the Analema mailboxes exist ([04](04-endpoints-sysmon.md), step 14)
 - [ ] A simple log sheet ready (a table in `scenarios/`) to record **UTC times** of every attacker action
 
 ## Before every scenario
@@ -131,35 +132,65 @@ ssh testuser@10.10.20.31
 
 **Attack**
 ```bash
-# users.txt contains the lab usernames (alice, brian, svc-sql, ...)
+# users.txt contains the Analema usernames (alice.mwangi, brian.otieno, svc-sql, ...)
 nxc smb 10.10.20.10 -u users.txt -p '<ONE_LAB_PASSWORD>' --continue-on-success
 ```
 **Expected telemetry:** Windows Security events 4625 (failed logon) and 4771 or 4776 for each account, and 4624 for any success.
 
 **Expected detection:** Wazuh Windows logon failure rules, including multiple failures from one source (`60204`). Spraying uses **one attempt per account**, so a per-account threshold will miss it. This scenario shows why detection logic must count failures **per source across many accounts**. If it is not detected, write a rule for that pattern.
 
-### Scenario 4: Phishing-style execution on a workstation
+### Scenario 4: Phishing email to a staff mailbox
 
 | | |
 |---|---|
-| **Objective** | Simulate a user running a malicious script after a phishing email |
-| **ATT&CK** | T1566 Phishing, T1204 User Execution, T1059.001 PowerShell |
-| **Target** | `WS01`, user `alice` |
+| **Objective** | Deliver a phishing email to an Analema employee, have the user act on it, and work the case end to end |
+| **ATT&CK** | T1566.002 Spearphishing Link, T1204 User Execution, T1059.001 PowerShell |
+| **Attacker** | Kali, acting as an external sender using the lookalike domain `analema-support.example` |
+| **Target** | `alice.mwangi@analema.internal` on `MAIL01`, user on `WS01` |
 | **Playbooks** | PB-002 Phishing, PB-003 Malware |
 
-**Attack (harmless version)**
-1. Optional: send a **GoPhish** test email to a lab mailbox, with a link to a lab-only page.
-2. As the user on `WS01`, run an encoded harmless command to simulate the payload:
+**Prepare**
+1. On `MAIL01`, confirm the mailboxes work and take a snapshot.
+2. On Kali, serve a harmless lab-only landing page (a simple page, no real credential capture):
+   ```bash
+   mkdir ~/phish && cd ~/phish && echo "<h1>Analema password check (lab test)</h1>" > index.html
+   python3 -m http.server 8080
+   ```
+3. On pfSense, add the **temporary** rule `CORP → ATTACKER 8080/tcp` (logged), so the user's click can reach Kali. Remove it afterwards.
+
+**Attack, step 1: deliver the email** (from Kali, which plays an external sender)
+```bash
+swaks --server 10.10.20.40 --port 25 \
+  --from it-support@analema-support.example \
+  --to alice.mwangi@analema.internal \
+  --header "Subject: Action required: your Analema password expires today" \
+  --body "Please confirm your password here: http://10.10.30.10:8080/"
+```
+You can use **GoPhish** instead, with a sending profile pointed at `10.10.20.40:25`, a template, a landing page and a target group. Capture only a **fake test password**, never a real one.
+
+**Attack, step 2: the user acts**
+1. On `WS01`, sign in to Roundcube as Alice, open the email and click the link.
+2. Simulate the follow-on payload with the harmless encoded command:
    ```powershell
    powershell -EncodedCommand dwBoAG8AYQBtAGkA
    ```
-3. Or run the Atomic test for T1059.001 after reading `-ShowDetails`.
 
-**Expected telemetry:** Sysmon Event 1 (process creation with the command line), PowerShell script block log 4104 and Security 4688.
+**Expected telemetry**
+- **`MAIL01`:** Postfix log entries for the connection from `10.10.30.10`, the sender and recipient, and the stored message, plus the SPF result in the message headers (the sender domain is not covered by your SPF record).
+- **pfSense:** the logged connection from `WS01` to Kali on port 8080.
+- **`WS01`:** Sysmon network and process events, PowerShell script block logs and Security 4688.
 
-**Expected detection:** custom rule `100100` at level 12, plus Wazuh's own PowerShell rules.
+**Expected detection**
+- Wazuh alerts from the Postfix logs and the pfSense connection, and custom rule `100100` (level 12) for the encoded command.
+- There is **no mail-content detection** yet. Use this as a backlog item for doc 07: a rule for mail from lookalike domains, and for SPF or DMARC failures.
 
-**Analyst response:** run PB-002 for the email side (headers, URLs, recipients, purge) and PB-003 for the endpoint (isolate `WS01`, check persistence, scope for the same indicators on other hosts).
+**Analyst response**
+1. Alice forwards the email to `phishing@analema.internal`, and the SOAR or an analyst opens a TheHive alert.
+2. Follow **PB-002**: analyse the headers (`Received`, `Authentication-Results`), find every recipient in the Postfix log, check who clicked, purge the message with the mail-server commands from the playbook, and block the sender domain.
+3. Follow **PB-003** for `WS01`: isolate it, check persistence and scope the same indicators on other hosts.
+4. Reset Alice's password if she entered credentials, and close the case with a summary.
+
+**Clean up:** remove the temporary firewall rule, stop the web server, and revert the `WS01` and `MAIL01` snapshots.
 
 ### Scenario 5: Persistence
 
@@ -189,7 +220,7 @@ Invoke-AtomicTest T1547.001 -ShowDetails        # read, then run a suitable test
 
 **Attack: Kerberoasting** (requests a service ticket for the `svc-sql` account you created in doc 04)
 ```bash
-impacket-GetUserSPNs corp.lab.local/alice:'<LAB_PASSWORD>' -dc-ip 10.10.20.10 -request
+impacket-GetUserSPNs analema.internal/alice.mwangi:'<LAB_PASSWORD>' -dc-ip 10.10.20.10 -request
 ```
 **Expected detection:** Event 4769 with RC4 encryption on a user-account SPN, triggering custom rule `100120`.
 

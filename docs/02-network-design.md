@@ -35,6 +35,7 @@ flowchart TB
         DC[AD Domain Controller .10]
         WIN[Windows 10/11 .21]
         UBU[Ubuntu server .31]
+        MAIL[MAIL01 mail server .40]
       end
 
       subgraph ATT[vmbr3 - ATTACKER 10.10.30.0/24]
@@ -57,7 +58,7 @@ Adjust the `192.168.1.x` values to match your home network. The `10.10.x.x` rang
 |---|---|---|---|---|
 | Home / WAN | `vmbr0` | `192.168.1.0/24` | `192.168.1.1` (home router) | Proxmox management and pfSense WAN |
 | **MGMT** (SOC tools) | `vmbr1` | `10.10.10.0/24` | `10.10.10.1` | Wazuh, TheHive, SOAR and DFIR tools |
-| **CORP** (users and servers) | `vmbr2` | `10.10.20.0/24` | `10.10.20.1` | Active Directory, Windows and Linux victims |
+| **CORP** (users and servers) | `vmbr2` | `10.10.20.0/24` | `10.10.20.1` | Active Directory, Windows and Linux victims, mail server |
 | **ATTACKER** | `vmbr3` | `10.10.30.0/24` | `10.10.30.1` | Kali and attack tooling |
 
 ### Static addresses
@@ -72,9 +73,10 @@ Adjust the `192.168.1.x` values to match your home network. The `10.10.x.x` rang
 | Shuffle (SOAR) | MGMT | `10.10.10.12` | Or Tines cloud |
 | Velociraptor | MGMT | `10.10.10.13` | Later stage |
 | MISP / Grafana (optional) | MGMT | `10.10.10.14` / `.15` | Later stage |
-| Domain Controller (AD, DNS) | CORP | `10.10.20.10` | Domain: `corp.lab.local` |
+| Domain Controller (AD, DNS) | CORP | `10.10.20.10` | Domain: `analema.internal` (company: Analema) |
 | Windows 10/11 | CORP | `10.10.20.21` | |
 | Ubuntu server | CORP | `10.10.20.31` | |
+| Mail server `MAIL01` (iRedMail) | CORP | `10.10.20.40` | `mail.analema.internal`, mailboxes for the Analema staff |
 | Kali | ATTACKER | `10.10.30.10` | |
 
 Use DHCP for extra hosts: CORP `10.10.20.100 - 10.10.20.199`, served by pfSense or the domain controller. Servers use static addresses so the rules and detections stay predictable.
@@ -171,6 +173,12 @@ pfSense blocks traffic from a new interface unless a rule allows it. Build the r
 | From | To | Action | Why |
 |---|---|---|---|
 | ATTACKER | CORP | **Allow** | Simulated attacks against victims |
+| ATTACKER | MAIL01: `25/tcp` | Allow | Kali plays an external sender delivering phishing email |
+| CORP | ATTACKER: `8080/tcp` | **Temporary allow** (logged) | Lets a user click the phishing link in Scenario 4. Remove it afterwards |
+| MAIL01 | Internet: SMTP `25`, `587` | **Block** | Lab mail must never leave the lab |
+| MAIL01 | Internet: `80/443` and DNS | Allow | Package updates |
+| MAIL01 | MGMT: `1514/tcp`, `1515/tcp` | Allow | Wazuh agent |
+| Admin PC (WAN) | MAIL01: `443`, `22` | Allow | Webmail, iRedAdmin and SSH administration |
 | ATTACKER | MGMT | **Block** | Keep SOC tools out of attack scope |
 | ATTACKER | Home network | **Block** | Never attack your real network |
 | ATTACKER | Internet | Allow DNS, HTTP/S (optional) | Tool downloads, then restrict again if needed |
@@ -201,16 +209,21 @@ Tip: create **aliases** (Firewall → Aliases) such as `HOME_NET`, `SOC_TOOLS` a
 | Shuffle | `3001/tcp` (UI) | Admin → Shuffle |
 | Syslog (pfSense to Wazuh) | `514/udp` | pfSense → Wazuh |
 | Proxmox UI | `8006/tcp` | Admin → Proxmox |
+| SMTP (inbound mail) | `25/tcp` | Any lab host → MAIL01 |
+| Mail submission | `587/tcp` | Staff mail clients → MAIL01 |
+| IMAPS | `993/tcp` | Staff mail clients → MAIL01 |
+| Webmail and iRedAdmin | `443/tcp` | Staff and admin browsers → MAIL01 |
 
 _Check the ports against the versions you install, and adjust._
 
 ### 6. DNS and domain
 
-- The **domain controller** (`10.10.20.10`) provides DNS for the CORP zone, with the domain `corp.lab.local`.
+- The **domain controller** (`10.10.20.10`) provides DNS for the CORP zone, with the domain `analema.internal`.
 - In pfSense, DHCP for CORP hands out the DC as the DNS server.
 - On the DC, set the DNS forwarder to the pfSense CORP address (`10.10.20.1`) for internet names.
 - MGMT hosts use pfSense (`10.10.10.1`) for DNS.
-- Join Windows and Linux endpoints to the domain where appropriate, and create test users with different roles.
+- Join Windows and Linux endpoints to the domain where appropriate, and create the Analema staff accounts described in [04](04-endpoints-sysmon.md).
+- Add DNS records on the domain controller for the mail server (an `A` record for `mail`, an `MX` record for `analema.internal`, and SPF, DKIM and DMARC `TXT` records). The commands are in doc 04.
 
 ### 7. Time synchronisation (important for log correlation)
 

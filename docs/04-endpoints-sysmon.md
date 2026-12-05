@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Build the monitored "company": an Active Directory domain with Windows and Linux endpoints, instrumented so that attacker behaviour produces rich, searchable telemetry in Wazuh. Default operating system logs miss most attacker activity, so this stage adds **Sysmon**, **PowerShell logging**, **command-line auditing** and **auditd**.
+Build **Analema**, the lab's fictional IT services and IT consulting company, as the monitored "company": an Active Directory domain with Windows and Linux endpoints, instrumented so that attacker behaviour produces rich, searchable telemetry in Wazuh. Default operating system logs miss most attacker activity, so this stage adds **Sysmon**, **PowerShell logging**, **command-line auditing** and **auditd**.
 
 This stage ends with a domain controller, a Windows workstation and an Ubuntu server, all reporting to Wazuh with the logging needed to detect the attacks in [08 - Attack Simulations](08-attack-simulations.md).
 
@@ -10,9 +10,10 @@ This stage ends with a domain controller, a Windows workstation and an Ubuntu se
 
 | Host | Zone | IP | Role | Telemetry |
 |---|---|---|---|---|
-| `DC01` | CORP | `10.10.20.10` | Domain controller, DNS (`corp.lab.local`) | Windows Security, Sysmon, PowerShell, Wazuh agent |
+| `DC01` | CORP | `10.10.20.10` | Domain controller, DNS (`analema.internal`) | Windows Security, Sysmon, PowerShell, Wazuh agent |
 | `WS01` | CORP | `10.10.20.21` | Windows 10/11 workstation (domain-joined) | Windows Security, Sysmon, PowerShell, Wazuh agent |
 | `LNX01` | CORP | `10.10.20.31` | Ubuntu server (SSH, web app) | auth logs, auditd, Wazuh agent |
+| `MAIL01` | CORP | `10.10.20.40` | Mail server (iRedMail: Postfix, Dovecot, Roundcube) | mail and Dovecot logs, Wazuh agent |
 
 ## Prerequisites
 
@@ -31,6 +32,7 @@ This stage ends with a domain controller, a Windows workstation and an Ubuntu se
 | `DC01` | 2 | 3-4 GB | 60 GB | Windows Server, bridge `vmbr2` |
 | `WS01` | 2 | 3-4 GB | 60 GB | Windows 10/11, bridge `vmbr2` |
 | `LNX01` | 1 | 2 GB | 30 GB | Ubuntu Server, bridge `vmbr2` |
+| `MAIL01` | 2 | 6 GB | 60 GB | Ubuntu Server, bridge `vmbr2` (built in step 14) |
 
 - Use VirtIO disk and network devices and load the VirtIO drivers during the Windows install.
 - **Windows 11** needs UEFI (OVMF) and a virtual TPM. In Proxmox, set the BIOS to `OVMF (UEFI)`, add an **EFI disk** and a **TPM state** disk, and use machine type `q35`.
@@ -48,7 +50,7 @@ Rename-Computer -NewName DC01 -Restart
 Then install AD DS and promote the server:
 ```powershell
 Install-WindowsFeature AD-Domain-Services -IncludeManagementTools
-Install-ADDSForest -DomainName "corp.lab.local" -DomainNetbiosName "CORP" -InstallDns
+Install-ADDSForest -DomainName "analema.internal" -DomainNetbiosName "ANALEMA" -InstallDns
 ```
 The server restarts when finished.
 
@@ -57,25 +59,80 @@ Set the DNS forwarder so the domain can resolve internet names through pfSense:
 Add-DnsServerForwarder -IPAddress 10.10.20.1
 ```
 
-### 3. Create a realistic directory
+### 3. Create the Analema directory
 
-Make the domain look like a small company, with organisational units, users and groups:
+**Analema** is a fictional IT services and IT consulting company with **15 staff**. A realistic directory gives detections and investigations something to find: departments, managers, executives, separate admin accounts and a few risky service accounts.
+
+| Department (OU) | Staff | Job titles |
+|---|---|---|
+| Executive | James Kariuki, Rose Atieno | CEO, CFO |
+| Finance | Alice Mwangi, Grace Wanjiru | Accountant, Finance Manager |
+| HR | Mary Achieng, Peter Kamau | HR Manager, HR Officer |
+| Sales | Lucy Chebet, Kevin Mutua | Sales Director, Business Development Manager |
+| Consulting | Daniel Omondi, Esther Wambui, Samuel Kiptoo, Hassan Abdi | Principal Consultant, Senior Consultant, Consultant, Project Manager |
+| ITServices | Brian Otieno, Faith Njeri, Collins Onyango | IT Services Manager, Helpdesk Analyst, Systems Engineer |
+
+Beyond the 15 staff, the lab adds: **separate admin accounts** for IT staff, **service accounts**, and one **stale disabled account**.
+
+Run on `DC01` (elevated PowerShell). Use a **lab-only password** and never reuse a real one:
 ```powershell
-New-ADOrganizationalUnit -Name "LabUsers" -Path "DC=corp,DC=lab,DC=local"
-New-ADOrganizationalUnit -Name "LabServers" -Path "DC=corp,DC=lab,DC=local"
+$base = "DC=analema,DC=internal"
+$pw   = ConvertTo-SecureString "<STRONG_LAB_PASSWORD>" -AsPlainText -Force
 
-$pw = ConvertTo-SecureString "<STRONG_LAB_PASSWORD>" -AsPlainText -Force
-New-ADUser -Name "Alice Mwangi" -SamAccountName alice -AccountPassword $pw -Enabled $true -Path "OU=LabUsers,DC=corp,DC=lab,DC=local"
-New-ADUser -Name "Brian Otieno" -SamAccountName brian -AccountPassword $pw -Enabled $true -Path "OU=LabUsers,DC=corp,DC=lab,DC=local"
-New-ADGroup -Name "IT-Admins" -GroupScope Global -Path "OU=LabUsers,DC=corp,DC=lab,DC=local"
-Add-ADGroupMember -Identity "IT-Admins" -Members brian
+# Organisational units and one security group per department
+"Executive","Finance","HR","Sales","Consulting","ITServices","Admins","ServiceAccounts" | ForEach-Object {
+    New-ADOrganizationalUnit -Name $_ -Path $base -ErrorAction SilentlyContinue
+}
+"Executive","Finance","HR","Sales","Consulting","ITServices" | ForEach-Object {
+    New-ADGroup -Name "GRP-$_" -GroupScope Global -Path "OU=$_,$base" -ErrorAction SilentlyContinue
+}
+
+# The 15 staff
+$staff = @(
+ @{N="James Kariuki";  S="james.kariuki";  D="Executive";  T="CEO"},
+ @{N="Rose Atieno";    S="rose.atieno";    D="Executive";  T="CFO"},
+ @{N="Alice Mwangi";   S="alice.mwangi";   D="Finance";    T="Accountant"},
+ @{N="Grace Wanjiru";  S="grace.wanjiru";  D="Finance";    T="Finance Manager"},
+ @{N="Mary Achieng";   S="mary.achieng";   D="HR";         T="HR Manager"},
+ @{N="Peter Kamau";    S="peter.kamau";    D="HR";         T="HR Officer"},
+ @{N="Lucy Chebet";    S="lucy.chebet";    D="Sales";      T="Sales Director"},
+ @{N="Kevin Mutua";    S="kevin.mutua";    D="Sales";      T="Business Development Manager"},
+ @{N="Daniel Omondi";  S="daniel.omondi";  D="Consulting"; T="Principal Consultant"},
+ @{N="Esther Wambui";  S="esther.wambui";  D="Consulting"; T="Senior Consultant"},
+ @{N="Samuel Kiptoo";  S="samuel.kiptoo";  D="Consulting"; T="Consultant"},
+ @{N="Hassan Abdi";    S="hassan.abdi";    D="Consulting"; T="Project Manager"},
+ @{N="Brian Otieno";   S="brian.otieno";   D="ITServices"; T="IT Services Manager"},
+ @{N="Faith Njeri";    S="faith.njeri";    D="ITServices"; T="Helpdesk Analyst"},
+ @{N="Collins Onyango";S="collins.onyango";D="ITServices"; T="Systems Engineer"}
+)
+foreach ($u in $staff) {
+    New-ADUser -Name $u.N -SamAccountName $u.S -UserPrincipalName "$($u.S)@analema.internal" `
+      -EmailAddress "$($u.S)@analema.internal" -Title $u.T -Department $u.D -Company "Analema" `
+      -AccountPassword $pw -Enabled $true -Path "OU=$($u.D),$base"
+    Add-ADGroupMember -Identity "GRP-$($u.D)" -Members $u.S
+}
+
+# Separate admin accounts for IT staff, as real companies do
+New-ADUser -Name "Brian Otieno (Admin)"  -SamAccountName "adm-brian"   -AccountPassword $pw -Enabled $true -Path "OU=Admins,$base"
+New-ADUser -Name "Collins Onyango (Admin)" -SamAccountName "adm-collins" -AccountPassword $pw -Enabled $true -Path "OU=Admins,$base"
+Add-ADGroupMember -Identity "Domain Admins" -Members "adm-brian","adm-collins"
+
+# Helpdesk can manage workstations
+New-ADGroup -Name "GRP-Helpdesk" -GroupScope Global -Path "OU=ITServices,$base"
+Add-ADGroupMember -Identity "GRP-Helpdesk" -Members "faith.njeri"
+
+# Stale account for hunting practice (never used, disabled)
+New-ADUser -Name "Old Contractor" -SamAccountName "old.contractor" -AccountPassword $pw -Enabled $false -Path "OU=Consulting,$base"
 ```
-- Use different roles (standard user, IT admin, service account) so privilege-escalation scenarios make sense.
-- For Kerberoasting practice, create a **service account with an SPN** and a deliberately weak password. Do this in the lab only and document it clearly as an intentional weakness:
-  ```powershell
-  New-ADUser -Name "svc-sql" -SamAccountName svc-sql -AccountPassword $pw -Enabled $true
-  setspn -S MSSQLSvc/ws01.corp.lab.local:1433 svc-sql
-  ```
+
+**Service accounts.** Create these in `ServiceAccounts`. For Kerberoasting practice, `svc-sql` gets an **SPN** and a deliberately weak password. This is an **intentional lab weakness** and must be labelled as one:
+```powershell
+$weak = ConvertTo-SecureString "<WEAK_LAB_PASSWORD>" -AsPlainText -Force
+New-ADUser -Name "svc-sql"    -SamAccountName svc-sql    -AccountPassword $weak -Enabled $true -Path "OU=ServiceAccounts,$base"
+New-ADUser -Name "svc-backup" -SamAccountName svc-backup -AccountPassword $pw   -Enabled $true -Path "OU=ServiceAccounts,$base"
+setspn -S MSSQLSvc/ws01.analema.internal:1433 svc-sql
+```
+- Use different **roles**, so privilege-escalation and phishing-impact scenarios make sense: an executive and finance staff are higher-value targets than a consultant.
 - Never reuse a real password.
 
 ### 4. Join the workstation to the domain
@@ -83,9 +140,9 @@ Add-ADGroupMember -Identity "IT-Admins" -Members brian
 On `WS01`, point DNS at the domain controller, then join:
 ```powershell
 Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -ServerAddresses 10.10.20.10
-Add-Computer -DomainName corp.lab.local -Credential CORP\Administrator -Restart
+Add-Computer -DomainName analema.internal -Credential ANALEMA\Administrator -Restart
 ```
-Log in as a domain user such as `CORP\alice`, and make `CORP\IT-Admins` a local administrator on `WS01` if you want an IT admin scenario.
+Log in as a domain user such as `ANALEMA\alice.mwangi`. Make `ANALEMA\GRP-Helpdesk` a local administrator on `WS01` if you want a helpdesk privilege scenario.
 
 ### 5. Enable Windows audit logging
 
@@ -238,7 +295,77 @@ A SOC is mostly noise. Make the lab less sterile:
 - Log in as different users at different times.
 - Leave some low-level false-positive generators (scheduled tasks, admin tools, software updates) so you have something to tune.
 
-### 14. Snapshot and document
+### 14. Build the mail server (MAIL01)
+
+Phishing is one of the most common attacks, so Analema needs real mailboxes. **iRedMail** installs Postfix (SMTP), Dovecot (IMAP), spam and antivirus filtering, and Roundcube (webmail) on one server. Check iRedMail's website for the supported Ubuntu release before you build, and install it on a **clean** server because it expects to own the machine.
+
+**14.1 Create the VM**
+- Ubuntu Server (a release supported by iRedMail), 2 vCPU, 6 GB RAM, 60 GB disk, bridge `vmbr2`.
+- Static IP `10.10.20.40/24`, gateway `10.10.20.1`, DNS `10.10.20.10`.
+- Set a fully qualified hostname and hosts entry (iRedMail requires an FQDN):
+  ```bash
+  sudo hostnamectl set-hostname mail.analema.internal
+  echo "10.10.20.40 mail.analema.internal mail" | sudo tee -a /etc/hosts
+  ```
+
+**14.2 Add the DNS records on `DC01`**
+```powershell
+Add-DnsServerResourceRecordA  -Name "mail" -ZoneName "analema.internal" -IPv4Address "10.10.20.40"
+Add-DnsServerResourceRecordMX -Name "."    -ZoneName "analema.internal" -MailExchange "mail.analema.internal" -Preference 10
+# SPF: only MAIL01 may send mail for analema.internal
+Add-DnsServerResourceRecord -ZoneName "analema.internal" -Name "@" -Txt -DescriptiveText "v=spf1 ip4:10.10.20.40 -all"
+# DMARC policy
+Add-DnsServerResourceRecord -ZoneName "analema.internal" -Name "_dmarc" -Txt -DescriptiveText "v=DMARC1; p=quarantine; rua=mailto:soc@analema.internal"
+```
+After the install, publish the **DKIM** public key as a `TXT` record too. iRedMail prints how to show the key (for example with `sudo amavisd-new showkeys`).
+
+**14.3 Install iRedMail**
+```bash
+cd ~
+# Download the current release from https://www.iredmail.org/download.html, then:
+tar xjf iRedMail-*.tar.bz2
+cd iRedMail-*
+sudo bash iRedMail.sh
+```
+Recommended answers: web server **Nginx**, backend **MariaDB**, first mail domain **`analema.internal`**, a strong administrator password, and components **Roundcube** and **Fail2ban**. Reboot when it finishes, and save the generated credentials in your password manager. Never commit them.
+
+**14.4 Create the mailboxes**
+Create a mailbox for each of the **15 staff** in the form `first.last@analema.internal`, plus three shared mailboxes:
+
+| Mailbox | Purpose |
+|---|---|
+| `phishing@analema.internal` | Where staff report suspicious emails (feeds the phishing playbook) |
+| `helpdesk@analema.internal` | IT services helpdesk |
+| `soc@analema.internal` | SOC notifications and DMARC reports |
+
+Add them in **iRedAdmin** (`https://mail.analema.internal/iredadmin/`), or use the helper scripts in the `tools/` folder of the iRedMail download, which generate the SQL for bulk user creation (read the folder's notes for your version). Use a lab-only password.
+
+**14.5 Test mail flow**
+1. On `WS01`, open `https://mail.analema.internal/mail/` and sign in as `alice.mwangi@analema.internal`.
+2. Send a message to `brian.otieno@analema.internal`, then sign in as Brian and read it.
+3. Open the message source and look at the headers (`Received`, `Authentication-Results`, `Message-ID`). You will analyse these in the phishing playbook.
+
+**14.6 Install the Wazuh agent and collect mail logs**
+- Install the agent with the dashboard's generated command, and add it to the `linux` group.
+- Add the mail logs to the agent (adjust the paths to what exists on your install):
+  ```xml
+  <localfile>
+    <location>/var/log/mail.log</location>
+    <log_format>syslog</log_format>
+  </localfile>
+  <localfile>
+    <location>/var/log/dovecot/dovecot.log</location>
+    <log_format>syslog</log_format>
+  </localfile>
+  ```
+  Wazuh ships with decoders and rules for Postfix and Dovecot, so authentication failures and mail events appear as alerts.
+
+**14.6b Safety and noise notes**
+- **Keep lab mail inside the lab.** The pfSense rule from [02](02-network-design.md) blocks `MAIL01` from sending SMTP to the internet.
+- iRedMail enables **Fail2ban**, which bans IPs after repeated failures. That is realistic, but it will interrupt brute force tests against SSH or IMAP. Record when you change it for a test.
+- Take a snapshot after the mailboxes work.
+
+### 15. Snapshot and document
 
 - Snapshot all three VMs: "Agents enrolled, logging enabled".
 - Record the Sysmon config source and version, and any changes you made.
@@ -246,7 +373,7 @@ A SOC is mostly noise. Make the lab less sterile:
 
 ## Verification
 
-- [ ] **Agents → Overview** shows `DC01`, `WS01` and `LNX01` as **Active**.
+- [ ] **Agents → Overview** shows `DC01`, `WS01`, `LNX01` and `MAIL01` as **Active**.
 - [ ] Sysmon events (Event ID 1, 3, 11) appear in Wazuh when you search `data.win.system.providerName:"Microsoft-Windows-Sysmon"`.
 - [ ] A PowerShell test is logged. On `WS01`, run an encoded harmless command and look for the script block and process creation events:
   ```powershell
@@ -261,6 +388,7 @@ A SOC is mostly noise. Make the lab less sterile:
 - [ ] A failed logon produces Event 4625. Sign in to `WS01` with a wrong password and check the alert.
 - [ ] On `LNX01`, a `sudo` command and a failed SSH login produce Wazuh alerts, and a change to `/etc/passwd` produces an auditd or FIM alert.
 - [ ] The AD domain works: `WS01` is joined, and domain users can log in.
+- [ ] Mail works: `alice.mwangi` can send to `brian.otieno` in Roundcube, and the Postfix and Dovecot events appear in Wazuh.
 
 _Add screenshots and command output here._
 
@@ -271,7 +399,7 @@ _Add screenshots and command output here._
 | Agent cannot connect | Check the CORP → MGMT rule for 1514 and 1515, the server IP in the agent config and the agent service |
 | Sysmon events missing in Wazuh | Confirm the Sysmon service runs, the `localfile` block is in the group `agent.conf`, and the agent is in that group |
 | `agent.conf` changes not applied | Check the XML for errors, wait a few minutes or restart the agent, and check the manager log (`/var/log/ossec.log`) |
-| Windows domain join fails | The client's DNS must be the domain controller. Test with `nslookup corp.lab.local` |
+| Windows domain join fails | The client's DNS must be the domain controller. Test with `nslookup analema.internal` |
 | No Event 4688 command lines | Enable the command-line registry setting and the "Process Creation" audit policy |
 | Too much noise from Sysmon | Tune the config with exclusions, and use a quieter community config at first |
 | Windows 11 will not install | Add a vTPM and an EFI disk, and use `OVMF` and `q35` |

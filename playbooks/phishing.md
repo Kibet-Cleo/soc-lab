@@ -5,7 +5,7 @@
 | **Playbook ID** | PB-002 |
 | **Version** | 1.0 |
 | **Owner** | SOC Lead |
-| **Applies to** | Email (corporate and personal), SMS, chat and QR-code phishing reported or detected in the environment |
+| **Applies to** | Email (corporate and personal), SMS, chat and QR-code phishing reported or detected in the environment. Lab mail server: `MAIL01` (iRedMail) for the fictional company Analema |
 | **MITRE ATT&CK** | T1566 Phishing (.001 Attachment, .002 Link, .003 via Service), T1598 Phishing for Information, T1204 User Execution, T1078 Valid Accounts, T1114.003 Email Forwarding Rule, T1621 MFA Request Generation |
 
 ## Severity and SLA
@@ -109,10 +109,20 @@ flowchart TD
 - [ ] Sign-in logs for the account from the time of the click: unfamiliar IPs, countries, user agents, legacy protocols, failed MFA prompts.
 - [ ] **Mailbox changes:** new inbox rules, forwarding, delegates, OAuth app consents.
   ```powershell
-  # Exchange Online
+  # Microsoft 365 / Exchange Online (cloud example)
   Get-InboxRule -Mailbox user@domain.com | Select Name, Enabled, ForwardTo, RedirectTo, DeleteMessage
   Get-Mailbox user@domain.com | Select ForwardingAddress, ForwardingSmtpAddress
   ```
+  **Lab mail server (iRedMail, Postfix and Dovecot):**
+  ```bash
+  # Trace one message through the mail log by queue ID
+  sudo grep "<QUEUE_ID>" /var/log/mail.log
+  # Find all recipients of a sender
+  sudo grep "from=<it-support@analema-support.example>" /var/log/mail.log
+  # Preview which messages match, in every mailbox
+  sudo doveadm search -A mailbox INBOX from it-support@analema-support.example
+  ```
+  Check the user's mail filters (Roundcube: Settings, Filters) and forwarding addresses (iRedAdmin: user profile) for anything the attacker added.
 - [ ] Mail sent from the account after the compromise (internal phishing, invoice fraud).
 - [ ] Access to files, SharePoint or cloud apps, and any data downloaded.
 - [ ] Other systems where the user reuses the password (VPN, VDI, cloud, internal apps).
@@ -133,6 +143,16 @@ flowchart TD
   Start-ComplianceSearch -Identity "Phish-<ID>"
   New-ComplianceSearchAction -SearchName "Phish-<ID>" -Purge -PurgeType SoftDelete
   ```
+  **Lab mail server (Postfix and Dovecot):**
+  ```bash
+  # Preview, then delete the message from every mailbox (run the preview first)
+  sudo doveadm search  -A mailbox INBOX from it-support@analema-support.example
+  sudo doveadm expunge -A mailbox INBOX from it-support@analema-support.example
+  # Block the sender domain at the mail server
+  echo "analema-support.example REJECT Phishing sender" | sudo tee -a /etc/postfix/sender_access
+  sudo postmap /etc/postfix/sender_access      # the file must also be referenced by smtpd_sender_restrictions
+  sudo postfix reload
+  ```
   For other platforms, use the gateway's "remove delivered email" feature.
 - [ ] **Block the IOCs:**
   - Sender address and domain on the mail gateway
@@ -144,6 +164,7 @@ flowchart TD
     ```powershell
     Revoke-MgUserSignInSession -UserId user@domain.com
     ```
+    Lab mail server: reset the mailbox password in iRedAdmin, then end active sessions with `sudo doveadm kick user@analema.internal`. Reset the AD password too, since the account exists in both places.
   - [ ] Review and reset MFA methods (attackers sometimes register their own).
   - [ ] Remove malicious inbox rules, forwarding and OAuth app grants.
   - [ ] Temporarily block sign-in for high-risk accounts until verified.
@@ -202,7 +223,7 @@ flowchart TD
 
 ## Automation opportunities (Tines / Shuffle)
 
-- Receive reported emails from a phishing mailbox and create a TheHive alert automatically.
+- Receive reported emails from the phishing mailbox (`phishing@analema.internal` on `MAIL01`) and create a TheHive alert automatically. Shuffle can read a mailbox with its email trigger or an IMAP action, which you set up in doc 06.
 - Extract URLs, domains, IPs and hashes from the email and enrich them (VirusTotal, urlscan.io, AbuseIPDB, Cortex).
 - Search for other recipients of the same sender or URL, and attach the list to the case.
 - Post a Slack summary with sender, verdict, recipients and a link to the case.
@@ -214,7 +235,7 @@ flowchart TD
 Use **only your own lab accounts and mailboxes**, and never send simulated phishing to real people without authorisation.
 
 **1. Phishing simulation with GoPhish**
-- Deploy GoPhish (free, open source) on a lab VM with a test mail server or a sandbox mailbox.
+- Deploy GoPhish (free, open source) on a lab VM and point its sending profile at the lab mail server (`10.10.20.40:25`), with Analema staff mailboxes as the targets.
 - Create a campaign with a landing page that captures a fake test password for a lab user.
 - Send it to a lab mailbox and click the link from a lab Windows VM.
 

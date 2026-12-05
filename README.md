@@ -4,6 +4,14 @@ A home Security Operations Center built to mirror a real SOC workflow: endpoint 
 
 > **Disclaimer:** This is an isolated lab built for learning. Attack simulations are run only against systems I own.
 
+## About me
+
+I'm **Cleophas Kibet**, a cybersecurity and ICT professional with hands-on **SOC, SIEM and SOAR** experience across security monitoring, alert investigation, incident triage, vulnerability management and endpoint protection. I'm **CEH-certified**, hold a Bachelor's in Business Information Technology, and have a strong enterprise networking foundation.
+
+I built this lab to go deeper: deploying a SIEM, writing detections, automating alert handling and working simulated attacks from first alert to case closure. Next on my path is **penetration testing**, so I can understand attacks from both sides.
+
+[LinkedIn](https://www.linkedin.com/in/kibetcleophas) | [GitHub](https://github.com/Kibet-Cleo)
+
 ## Goals
 
 - Build an end-to-end alert-to-ticket pipeline
@@ -11,11 +19,16 @@ A home Security Operations Center built to mirror a real SOC workflow: endpoint 
 - Write and tune detections mapped to MITRE ATT&CK
 - Measure SOC performance (MTTD, MTTR, false positive rate)
 
+## The company: Analema
+
+The lab simulates **Analema**, a fictional IT services and IT consulting company with **15 staff** across Executive, Finance, HR, Sales, Consulting and IT Services. Staff have Active Directory accounts (`analema.internal`) and company mailboxes on an internal mail server, so attacks such as phishing, password spraying and Kerberoasting have realistic targets.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
     A[Windows / Linux endpoints<br/>Wazuh agent + Sysmon] --> B[Wazuh<br/>SIEM / XDR]
+    M[Mail server<br/>iRedMail] --> B
     N[Suricata / Zeek] --> B
     B -->|webhook| C[Tines / Shuffle<br/>SOAR]
     C -->|enrich| D[VirusTotal / AbuseIPDB / MISP]
@@ -24,7 +37,7 @@ flowchart LR
     E --> G[Cortex analyzers]
 ```
 
-
+_Replace with your own diagram and add it to `images/`._
 
 ## Tech stack
 
@@ -40,6 +53,7 @@ flowchart LR
 | DFIR | Velociraptor |
 | Attack simulation | Atomic Red Team, Caldera, Kali Linux |
 | Firewall | pfSense / OPNsense |
+| Mail server | iRedMail (Postfix, Dovecot, Roundcube) |
 
 ## Hardware
 
@@ -47,15 +61,15 @@ flowchart LR
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 |
 | CPU | Intel Xeon E3-1225 v5 (4C/4T) |
-| RAM | 32GB |
-| Storage | 1TB |
+| RAM | _fill in_ |
+| Storage | _fill in_ |
 
 ## Lab network
 
 | Zone | Subnet | Hosts |
 |---|---|---|
 | Management | 10.10.10.0/24 | Proxmox, Wazuh, TheHive |
-| Users / servers | 10.10.20.0/24 | AD, Windows, Ubuntu |
+| Users / servers | 10.10.20.0/24 | AD, Windows, Ubuntu, mail server |
 | Attacker | 10.10.30.0/24 | Kali |
 
 ## Build guide
@@ -88,7 +102,7 @@ flowchart LR
 
 | Scenario | MITRE techniques | Detection | Result |
 |---|---|---|---|
-| SSH brute force | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
+| _e.g. SSH brute force_ | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
 
 ## Metrics
 
@@ -96,7 +110,7 @@ _Add MTTD, MTTR and false positive rate here, with a dashboard screenshot._
 
 ## Lessons learned
 
-_What broke, what was fixed, what would be done differently._
+_What broke, what you fixed, what you would do differently._
 
 ## Roadmap
 
