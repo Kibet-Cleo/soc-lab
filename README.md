@@ -102,7 +102,7 @@ _Replace with your own diagram and add it to `images/`._
 
 | Scenario | MITRE techniques | Detection | Result |
 |---|---|---|---|
-| _e.g. SSH brute force_ | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
+| SSH brute force | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
 
 ## Metrics
 
