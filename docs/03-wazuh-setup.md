@@ -31,12 +31,12 @@ This lab uses the **all-in-one** deployment: manager, indexer and dashboard on a
 | OS | Ubuntu Server 24.04 LTS (64-bit) |
 | vCPU | 2 minimum, 4 if the host allows |
 | RAM | **8 GB** (the indexer is the main memory user) |
-| Disk | 100 GB, thin-provisioned, on the SSD |
+| Disk | 100 GB, thin-provisioned, on the lab's VM storage (a 1 TB HDD in my setup) |
 | Network | `vmbr1` (MGMT), VirtIO |
 | Static IP | `10.10.10.10/24`, gateway `10.10.10.1` |
 | CPU type | `host` |
 
-Wazuh's documentation lists 4 vCPU and 8 GB RAM as the recommended size for a small deployment of up to about 25 agents. Below that, expect slow dashboards and indexer pressure.
+Because my VM storage is a 1 TB HDD, I expect the indexer to be slow on first start and the dashboard to feel sluggish when other VMs are busy. A SATA SSD is the best option if you can afford one. Until then I boot Wazuh on its own and wait for it to settle before starting the other VMs. Wazuh's documentation lists 4 vCPU and 8 GB RAM as the recommended size for a small deployment of up to about 25 agents. Below that, expect slow dashboards and indexer pressure.
 
 ## Prerequisites
 
@@ -250,3 +250,4 @@ _Summarise what you achieved: Wazuh version, number of agents, log sources, and 
 ## Next step
 
 [04 - Endpoints and Sysmon](04-endpoints-sysmon.md)
+

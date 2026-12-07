@@ -40,11 +40,11 @@ TheHive uses **Cassandra** for data and **Elasticsearch** for indexing. Cortex h
 | OS | Ubuntu Server 24.04 LTS |
 | vCPU | 4 (shared) |
 | RAM | **8 GB minimum.** This is the heaviest stack in the lab. Check StrangeBee's system requirements page for the profile you choose |
-| Disk | 80 GB, thin-provisioned, on the SSD |
+| Disk | 80 GB, thin-provisioned, on the lab's VM storage (a 1 TB HDD in my setup) |
 | Network | `vmbr1` (MGMT), VirtIO |
 | Static IP | `10.10.10.11/24`, gateway `10.10.10.1`, DNS `10.10.10.1` |
 
-**RAM planning:** with Wazuh (8 GB), TheHive (8 GB), the domain controller, workstation and Linux server, you are close to the limit of a 32 GB host. Keep Kali and optional tools powered off until needed.
+**Resource planning:** with 64 GB of RAM, memory is not my limit. The limits are the 4 CPU threads and the HDD. TheHive's Cassandra and Elasticsearch are disk-hungry, so on an HDD I expect a slow first start (several minutes), and I start TheHive only after Wazuh has settled. A SATA SSD is the best option if you can afford one.
 
 ## Prerequisites
 

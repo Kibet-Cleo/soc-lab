@@ -17,7 +17,7 @@ The server arrived with **Windows Server 2025 Standard Evaluation** installed (d
 | Server | HPE ProLiant ML10 Gen9 (tower) |
 | CPU | Intel Xeon E3-1225 v5, 3.30 GHz, 4 cores / 4 threads |
 | RAM | **64 GB** DDR4 ECC UDIMM (upgraded from 8 GB) |
-| Storage | Non Hot Plug LFF SATA, 1TB HDD |
+| Storage | **1 TB HDD** (the drive I have for now). A SATA SSD is the better option, see "Storage" below. _Fill in the model._ |
 | Network | One onboard gigabit NIC |
 | Remote management | None, so I need a monitor and keyboard for the install |
 
@@ -29,20 +29,41 @@ The server arrived with **Windows Server 2025 Standard Evaluation** installed (d
 ### What I have to work around
 - **Only 4 threads.** With 64 GB the CPU is now my bottleneck, not memory. I will give VMs more vCPUs than the host has threads, but the Wazuh indexer, TheHive and any scanner will compete if they are all busy at once.
 - **One NIC.** I can't segment the network with physical ports, so I'll do it with virtual bridges inside Proxmox (covered in doc 02).
-- **Disk speed.** The indexers (Wazuh and TheHive's Elasticsearch) are heavy on I/O, so VM storage must be on an SSD, not a spinning disk.
+- **Disk speed.** I don't have an SSD, so everything runs from a 1 TB spinning HDD. The indexers (Wazuh and TheHive's Elasticsearch and Cassandra) are heavy on disk I/O, so this will be my slowest part. The next section explains how I'm handling it.
+
+## Storage: what I'm using and what I recommend
+
+**What I'm using:** one **1 TB HDD**. It's what I have, and thin-provisioned disks fit comfortably (the core VMs add up to about 500 GB if every disk filled up). If I need more speed later, I'll upgrade.
+
+**What I'd recommend if you can afford it:** a **SATA SSD of 500 GB to 1 TB** is the best option for this lab. SIEM and case-management stacks read and write constantly, so an SSD makes boot times, searches and dashboards far faster, and it's the single upgrade that makes the biggest difference after RAM. The ML10 Gen9 takes SATA drives. An NVMe drive would need a PCIe adapter, which I haven't tried, so I wouldn't count on it.
+
+| Storage | How the lab behaves |
+|---|---|
+| **1 TB HDD** (my setup) | Works, but expect slow VM boots, a slow first start for Wazuh and TheHive, and sluggish dashboards when several VMs are busy |
+| **SATA SSD** (recommended) | Fast boots and searches, and several VMs can be busy at the same time |
+
+**How I'm coping with the HDD**
+- I start the VMs **one at a time**, beginning with OPNsense, then Wazuh, then TheHive, and wait for each to settle before the next. Booting everything together makes the disk the bottleneck.
+- I keep Wazuh retention short (**7 days** to begin with) so the indexer has less to read and write.
+- I stay on `ext4` with LVM-thin and avoid ZFS, which gains nothing on a single slow disk.
+- I won't run a vulnerability scan while the SIEM is busy ingesting attack data.
+- With only one disk, backups stored on it are not real protection, so I'll copy the important ones to an external drive.
+
+**Upgrade path:** when I add an SSD, I can move each VM disk to it without rebuilding anything, using **VM → Hardware → select the disk → Disk Action → Move Storage** in Proxmox.
 
 ## Decisions I made
 
 | Decision | What I chose | Why |
 |---|---|---|
 | Hypervisor | **Proxmox VE** | Free with no feature locks, snapshots and VLANs built in, and it runs well on this older server. VMware's free options have been unreliable since the Broadcom acquisition. |
+| VM storage | **1 TB HDD** for now | It's what I have. An SSD is the recommended upgrade and I can move the VM disks to it later |
 | Install target | Proxmox directly on the hardware | A hypervisor on bare metal wastes no RAM. Running VirtualBox on top of Windows Server would cost memory I need for VMs, and the Windows evaluation would expire. |
 | File system | **ext4** | Simple and light on memory for a single-disk setup. ZFS would use RAM for its cache and only pays off with several disks. |
 
 ## Prerequisites
 
 - [ ] RAM upgrade installed and recognised in the BIOS (64 GB)
-- [ ] SSD installed for VM storage
+- [ ] 1 TB HDD installed for VM storage (a SATA SSD is the better choice if you can afford one)
 - [ ] A second computer to create the USB installer and use the Proxmox web UI
 - [ ] USB stick of 8 GB or more (it gets erased)
 - [ ] Monitor, keyboard and a network cable for the server
@@ -54,7 +75,7 @@ The server arrived with **Windows Server 2025 Standard Evaluation** installed (d
 ### 1. Verify the hardware
 1. I power on and press **F9** to enter System Utilities, the BIOS on HPE ProLiant servers.
 2. I confirm that the memory total shows **64 GB** and that the CPU is the Xeon E3-1225 v5.
-3. I confirm the SSD is detected.
+3. I confirm the 1 TB HDD is detected.
 
 ### 2. Configure the BIOS
 In System Utilities I check or enable the following. Menu names vary by BIOS version, so I note any differences:
@@ -65,7 +86,7 @@ In System Utilities I check or enable the following. Menu names vary by BIOS ver
 | Intel VT-d | **Enabled** |
 | Boot mode | UEFI (or Legacy, if the installer will not boot) |
 | SATA mode | AHCI (preferred for Proxmox) |
-| Boot order | USB first for the install, then the SSD |
+| Boot order | USB first for the install, then the internal disk |
 
 Then I save and exit.
 
@@ -80,7 +101,7 @@ Then I save and exit.
 ### 4. Install Proxmox VE
 1. I plug in the USB stick, boot the server and press **F11** for the boot menu, then pick the USB device.
 2. I select **Install Proxmox VE (Graphical)** and accept the licence.
-3. **Target disk:** I choose the SSD and open **Options**. Filesystem is `ext4`, as decided above.
+3. **Target disk:** I choose the 1 TB HDD and open **Options**. Filesystem is `ext4`, as decided above.
 4. **Location and time zone:** I set my country, time zone and keyboard layout.
 5. **Administrator password and email:** I use a strong, unique password and store it in my password manager. It never goes into the repo.
 6. **Network configuration:**
@@ -149,16 +170,16 @@ With 64 GB I can run the whole lab at once, with room to spare. I keep about **2
 That adds up to about **46 GB** with the host and **58 GB** once the optional tools are in, which still leaves a few GB spare.
 
 **Notes**
-- Memory is no longer the constraint, but the **4 threads are**. I'll keep Kali and the scanners powered off until I need them and watch CPU load during busy moments.
+- Memory is no longer the constraint, but the **4 threads** and the **HDD** are. I'll keep Kali and the scanners powered off until I need them and watch CPU load during busy moments.
 - I set the VM **CPU type to `host`** for the best performance.
 - I use **VirtIO** disks and network devices and install the **QEMU guest agent** in each guest.
-- Disks are thin-provisioned, and I keep Wazuh log retention to 7 to 14 days.
+- Disks are thin-provisioned. The core VMs total about 500 GB if every disk filled up, so the 1 TB drive is enough. I keep Wazuh log retention to 7 days to start, and up to 14 if the disk copes.
 - I take a **snapshot** of the victim VMs before every attack simulation.
 
 ### 10. Backups and snapshots
 - I snapshot after each major build stage (for example "Wazuh installed", "AD joined").
 - I schedule backups under **Datacenter → Backup → Add**, to a second disk or external storage.
-- ISOs and backups stay off the VM SSD if space gets tight.
+- ISOs and backups stay off the VM storage if space gets tight, and the important backups get copied to an external drive, since a backup on the same disk doesn't protect me from that disk failing.
 
 ## Verification
 
@@ -186,7 +207,7 @@ _Add the screenshots and command output here._
 | Web UI does not load | Check the IP, gateway and cable, make sure my PC is on the same subnet, and use `https://` with port `8006` |
 | Updates fail with a 401 error | The enterprise repository is still enabled. Disable it and add the no-subscription one |
 | Windows VM cannot find its disk or network | Mount the VirtIO driver ISO and load the drivers during setup |
-| System is slow or swapping | Stop unused VMs, lower VM RAM, and check disk I/O |
+| System is slow or swapping | On a single HDD, disk I/O is the most likely cause. Start VMs one at a time, stop unused ones, shorten Wazuh retention, and check with `iostat` or the Proxmox node summary (IO delay) |
 | Memory shows less than 64 GB | Reseat the DIMMs, check that all four are ECC **UDIMM**, and check the slot order in the HPE manual |
 
 ## Screenshots
