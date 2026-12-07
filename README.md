@@ -4,14 +4,6 @@ A home Security Operations Center built to mirror a real SOC workflow: endpoint 
 
 > **Disclaimer:** This is an isolated lab built for learning. Attack simulations are run only against systems I own.
 
-## About me
-
-I'm **Cleophas Kibet**, a cybersecurity and ICT professional with hands-on **SOC, SIEM and SOAR** experience across security monitoring, alert investigation, incident triage, vulnerability management and endpoint protection. I'm **CEH-certified**, hold a Bachelor's in Business Information Technology, and have a strong enterprise networking foundation.
-
-I built this lab to go deeper: deploying a SIEM, writing detections, automating alert handling and working simulated attacks from first alert to case closure. Next on my path is **penetration testing**, so I can understand attacks from both sides.
-
-[LinkedIn](https://www.linkedin.com/in/kibetcleophas) | [GitHub](https://github.com/Kibet-Cleo)
-
 ## Goals
 
 - Build an end-to-end alert-to-ticket pipeline
