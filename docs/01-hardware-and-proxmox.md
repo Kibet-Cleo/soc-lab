@@ -26,12 +26,12 @@ This stage ends with a running Proxmox host that is reachable from the web UI, u
 - **4 threads only:** CPU is overcommitted across VMs. Not every VM can be busy at the same time.
 - **RAM is the limiting resource:** SIEM and case management stacks (Wazuh indexer, TheHive with Elasticsearch/Cassandra) are memory hungry.
 - **Single NIC:** network segmentation is done with VLANs or virtual bridges inside Proxmox.
-- **Disk I/O:** use an SSD for VM storage. Spinning disks make the indexers very slow.
+- **Disk I/O:** use an SSD if possible for VM storage. Spinning disks make the indexers very slow; For this lab i will be using HDD as this is what was readily available.
 
 ## Prerequisites
 
 - [ ] RAM upgrade installed and recognised in the BIOS
-- [ ] SSD installed for VM storage
+- [ ] HDD/SSD installed for VM storage
 - [ ] A second computer to create the USB installer and use the Proxmox web UI
 - [ ] USB stick of 8 GB or more (it will be erased)
 - [ ] A monitor, keyboard and network cable for the server
