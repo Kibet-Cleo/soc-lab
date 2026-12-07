@@ -61,8 +61,8 @@ _Replace with your own diagram and add it to `images/`._
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 |
 | CPU | Intel Xeon E3-1225 v5 (4C/4T) |
-| RAM | _fill in_ |
-| Storage | _fill in_ |
+| RAM | 62 GB |
+| Storage | 1 TB |
 
 ## Lab network
 
@@ -102,7 +102,7 @@ _Replace with your own diagram and add it to `images/`._
 
 | Scenario | MITRE techniques | Detection | Result |
 |---|---|---|---|
-| _e.g. SSH brute force_ | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
+| SSH brute force | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
 
 ## Metrics
 
