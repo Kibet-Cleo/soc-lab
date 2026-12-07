@@ -53,7 +53,7 @@ _Replace with your own diagram and add it to `images/`._
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 |
 | CPU | Intel Xeon E3-1225 v5 (4C/4T) |
-| RAM | 62 GB |
+| RAM | 64 GB |
 | Storage | 1 TB |
 
 ## Lab network
