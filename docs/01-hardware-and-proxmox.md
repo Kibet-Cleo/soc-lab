@@ -17,7 +17,7 @@ The server arrived with **Windows Server 2025 Standard Evaluation** installed (d
 | Server | HPE ProLiant ML10 Gen9 (tower) |
 | CPU | Intel Xeon E3-1225 v5, 3.30 GHz, 4 cores / 4 threads |
 | RAM | **64 GB** DDR4 ECC UDIMM (upgraded from 8 GB) |
-| Storage | **1 TB HDD** (the drive I have for now). A SATA SSD is the better option, see "Storage" below. _Fill in the model._ |
+| Storage | **1 TB HDD** (the drive I have for now). A SATA SSD is the better option, see "Storage" below. |
 | Network | One onboard gigabit NIC |
 | Remote management | None, so I need a monitor and keyboard for the install |
 
@@ -212,7 +212,7 @@ _Add the screenshots and command output here._
 
 ## Screenshots
 
-_I'll add these to `images/` as I go._
+Important screenshots from the configuration which can be found in the images/ folder
 
 - `images/01-bios-virtualization.png`
 - `images/01-proxmox-installer.png`
