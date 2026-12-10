@@ -17,7 +17,7 @@ The server arrived with **Windows Server 2025 Standard Evaluation** installed (d
 | Server | HPE ProLiant ML10 Gen9 (tower) |
 | CPU | Intel Xeon E3-1225 v5, 3.30 GHz, 4 cores / 4 threads |
 | RAM | **64 GB** DDR4 ECC UDIMM (upgraded from 8 GB) |
-| Storage | **1 TB HDD** (the drive I have for now). A SATA SSD is the better option, see "Storage" below. |
+| Storage | **1 TB HDD** (the drive I have for now). A SATA SSD is the better option, see "Storage" below. _Fill in the model._ |
 | Network | One onboard gigabit NIC |
 | Remote management | None, so I need a monitor and keyboard for the install |
 
@@ -124,7 +124,7 @@ Without a paid subscription I switch to the community repositories in the web UI
 2. **Disable** the enterprise repositories (`pve-enterprise`, and the `ceph` enterprise one if present).
 3. **Add** the **No-Subscription** repository.
 4. **Updates → Refresh**, then **Upgrade**.
-5. Reboot if a new kernel was installed.
+5. If the upgrade installed a new kernel, I reboot (`reboot` in the node shell) and confirm the new kernel with `uname -r`. A new kernel only takes effect after a restart, so I do this now, before any VMs exist.
 
 The shell equivalent, under **node → Shell**:
 ```bash
@@ -133,8 +133,12 @@ apt full-upgrade -y
 ```
 
 ### 7. Prepare storage
-1. **Datacenter → Storage:** I confirm `local` (ISOs and backups) and `local-lvm` (VM disks).
-2. I upload the ISOs I need under **local → ISO Images → Upload**:
+1. **Datacenter → Storage:** I confirm `local` (ISOs and backups) and `local-lvm` (VM disks). On my 1 TB HDD the installer split the disk like this:
+   - `local`: **100.86 GB**, which holds Proxmox itself, the ISO images and backups
+   - `local-lvm`: **852.88 GB**, which is where the VM disks go
+
+   The rest of the drive is the swap area and a small reserve the installer leaves free. I'm not changing the layout, because the ISOs (about 18 to 20 GB) fit easily in `local`, and the VM disks fit in `local-lvm`.
+2. I download the ISOs on my PC and upload them through the left-hand tree: **node → `local (pve)` → ISO Images → Upload**. That is the only place with the upload button, because the `Datacenter → Storage` screen is just the configuration list. The server has no other way to read from a USB stick. The ISOs I need are:
    - Ubuntu Server 24.04 LTS
    - Windows Server 2025 (evaluation)
    - Windows 10 Enterprise (evaluation)
@@ -197,7 +201,9 @@ That adds up to about **46 GB** with the host and **58 GB** once the optional to
 
 _Add the screenshots and command output here._
 
-## Problems I might hit
+## Problems I hit and might hit
+
+**Hit during the first update refresh:** `apt update` failed with `401 Unauthorized` on `enterprise.proxmox.com/debian/ceph-tentacle`. The Ceph enterprise repository was still enabled, and it needs a paid subscription. A single-node lab doesn't use Ceph, so I disabled it under **Node → Updates → Repositories**. The Debian and Proxmox no-subscription repositories were already fetching fine, and the refresh then worked.
 
 | Problem | Fix |
 |---|---|
@@ -212,7 +218,7 @@ _Add the screenshots and command output here._
 
 ## Screenshots
 
-Important screenshots from the configuration which can be found in the images/ folder
+_I'll add these to `images/` as I go._
 
 - `images/01-bios-virtualization.png`
 - `images/01-proxmox-installer.png`
