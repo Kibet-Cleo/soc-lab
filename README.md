@@ -4,6 +4,14 @@ A home Security Operations Center built to mirror a real SOC workflow: endpoint 
 
 > **Disclaimer:** This is an isolated lab built for learning. Attack simulations are run only against systems I own.
 
+## About me
+
+I'm **Cleophas Kibet**, a cybersecurity and ICT professional with hands-on **SOC, SIEM and SOAR** experience across security monitoring, alert investigation, incident triage, vulnerability management and endpoint protection. I'm **CEH-certified**, hold a Bachelor's in Business Information Technology, and have a strong enterprise networking foundation.
+
+I built this lab to go deeper: deploying a SIEM, writing detections, automating alert handling and working simulated attacks from first alert to case closure. Next on my path is **penetration testing**, so I can understand attacks from both sides.
+
+[LinkedIn](https://www.linkedin.com/in/kibetcleophas) | [GitHub](https://github.com/Kibet-Cleo)
+
 ## Goals
 
 - Build an end-to-end alert-to-ticket pipeline
@@ -53,8 +61,8 @@ _Replace with your own diagram and add it to `images/`._
 |---|---|
 | Server | HPE ProLiant ML10 Gen9 |
 | CPU | Intel Xeon E3-1225 v5 (4C/4T) |
-| RAM | 64 GB |
-| Storage | 1 TB |
+| RAM | 64 GB DDR4 ECC UDIMM |
+| Storage | 1 TB HDD (a SATA SSD is the better option if you can afford one) |
 
 ## Lab network
 
@@ -65,6 +73,8 @@ _Replace with your own diagram and add it to `images/`._
 | Attacker | 10.10.30.0/24 | Kali |
 
 ## Build guide
+
+0. [VM onboarding](docs/00-vm-onboarding.md): how I build every VM, plus the VM inventory
 
 1. [Hardware and Proxmox](docs/01-hardware-and-proxmox.md)
 2. [Network design](docs/02-network-design.md)
@@ -94,7 +104,7 @@ _Replace with your own diagram and add it to `images/`._
 
 | Scenario | MITRE techniques | Detection | Result |
 |---|---|---|---|
-| SSH brute force | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
+| _e.g. SSH brute force_ | T1110 | Wazuh rule 5763 | Alert, case, IP blocked |
 
 ## Metrics
 

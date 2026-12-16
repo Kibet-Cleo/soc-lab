@@ -67,7 +67,7 @@ The server arrived with **Windows Server 2025 Standard Evaluation** installed (d
 - [ ] A second computer to create the USB installer and use the Proxmox web UI
 - [ ] USB stick of 8 GB or more (it gets erased)
 - [ ] Monitor, keyboard and a network cable for the server
-- [ ] A free static IP for Proxmox on my home network (I'm using `192.168.1.50`)
+- [ ] A free static IP for Proxmox on my home network (I'm using `192.168.100.50`)
 - [ ] Anything I still need from the old Windows Server install copied off first, because the disk gets wiped
 
 ## Steps
@@ -107,12 +107,12 @@ Then I save and exit.
 6. **Network configuration:**
    - Management interface: the onboard NIC
    - Hostname (FQDN): `pve.lab.internal`
-   - IP address: `192.168.1.50/24`
+   - IP address: `192.168.100.50/24`
    - Gateway and DNS: my home router
 7. I review the summary, click **Install**, and remove the USB stick when it asks to reboot.
 
 ### 5. First login
-1. From another computer on the same network I open `https://192.168.1.50:8006`.
+1. From another computer on the same network I open `https://192.168.100.50:8006`.
 2. I accept the browser certificate warning, because the certificate is self-signed.
 3. I sign in as `root` with **Linux PAM standard authentication**.
 4. I ignore the "No valid subscription" notice. It is cosmetic for a lab.
@@ -187,7 +187,7 @@ That adds up to about **46 GB** with the host and **58 GB** once the optional to
 
 ## Verification
 
-- [ ] The Proxmox web UI loads at `https://192.168.1.50:8006`.
+- [ ] The Proxmox web UI loads at `https://192.168.100.50:8006`.
 - [ ] The node summary shows the Xeon E3-1225 v5 and **64 GB** of RAM.
 - [ ] Virtualisation is enabled. In the node shell:
   ```bash

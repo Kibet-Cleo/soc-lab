@@ -100,7 +100,7 @@ sudo nmap -sS -sV -T4 10.10.20.10,21,31          # service scan of the three hos
 
 **Response:** treat as low or medium severity, enrich the source IP (internal, from the ATTACKER zone) and note that the source should never appear in CORP in real life.
 
-**Extra check, segmentation:** scan `10.10.10.0/24` and `192.168.1.0/24` from Kali. Every port should show as filtered. Record this as proof that the zones are isolated.
+**Extra check, segmentation:** scan `10.10.10.0/24` and `192.168.100.0/24` from Kali. Every port should show as filtered. Record this as proof that the zones are isolated.
 
 ### Scenario 2: SSH brute force, then successful login
 

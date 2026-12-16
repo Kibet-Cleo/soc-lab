@@ -48,6 +48,9 @@ Because my VM storage is a 1 TB HDD, I expect the indexer to be slow on first st
 ## Steps
 
 ### 1. Create the VM in Proxmox
+
+I follow my standard procedure in [00 - VM Onboarding](00-vm-onboarding.md) (create, check `qm config`, install, static IP, guest agent, snapshot). The settings specific to Wazuh are below.
+
 1. **Create VM** with the specification above and the Ubuntu ISO.
 2. Tick **Qemu Agent**, use **VirtIO SCSI** for the disk, and attach the NIC to `vmbr1`.
 3. Install Ubuntu Server: hostname `wazuh`, enable **OpenSSH server**, no extra snaps.
@@ -250,4 +253,3 @@ _Summarise what you achieved: Wazuh version, number of agents, log sources, and 
 ## Next step
 
 [04 - Endpoints and Sysmon](04-endpoints-sysmon.md)
-
