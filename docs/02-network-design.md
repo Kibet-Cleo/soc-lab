@@ -48,7 +48,6 @@ flowchart TB
     end
 ```
 
-_I'll replace this with my own diagram or a screenshot in `images/`._
 
 ## Zones and IP plan
 
@@ -67,7 +66,7 @@ MGMT is "management", the zone for the SOC's own tools. CORP is "corporate", the
 
 | Host | Zone | IP address | Notes |
 |---|---|---|---|
-| Proxmox (`pve.lab.internal`) | Home | `192.168.100.50` | Web UI on port 8006. _Fill in my real address if it differs._ |
+| Proxmox (`pve.lab.internal`) | Home | `192.168.100.50` | Web UI on port 8006. |
 | OPNsense WAN | Home | `192.168.100.51` | Planned static address. It first came up on DHCP (see "Problems I hit") |
 | OPNsense | MGMT / CORP / ATTACKER | `.1` in each subnet | Default gateway for each zone |
 | Wazuh | MGMT | `10.10.10.10` | |
